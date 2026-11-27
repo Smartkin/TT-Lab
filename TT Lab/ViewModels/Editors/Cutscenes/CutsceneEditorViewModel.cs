@@ -57,6 +57,7 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
     [Reactive] private TimelineSelection? _selection;
     [Reactive(SetModifier = AccessModifier.Private)] private string? _refusal;
     [Reactive(SetModifier = AccessModifier.Private)] private IReadOnlyList<string> _refusals = [];
+    [Reactive(SetModifier = AccessModifier.Private)] private string? _warning;
     [Reactive] private bool _looksThroughCamera;
     [Reactive(SetModifier = AccessModifier.Private)] private int _length;
 
@@ -81,6 +82,9 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
             Preview = new CutscenePreview(this, viewport);
             viewport.SceneReady += OnSceneReady;
             Disposable.Create(() => viewport.SceneReady -= OnSceneReady).DisposeWith(_disposables);
+            // A chunk's objects made again (Blender writing a model, an object's model changing) hide again what the cutscene takes over
+            viewport.ObjectsRebuilt += OnObjectsRebuilt;
+            Disposable.Create(() => viewport.ObjectsRebuilt -= OnObjectsRebuilt).DisposeWith(_disposables);
             viewport.WhenAnyValue(x => x.SelectedObject).Subscribe(OnViewportSelection).DisposeWith(_disposables);
             if (viewport.IsSceneReady)
             {
@@ -122,7 +126,13 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
                 AddClip(actor, animation);
             }
         });
-        AddShotCommand = ReactiveCommand.Create(AddShot);
+        AddShotCommand = ReactiveCommand.CreateFromTask(async () =>
+        {
+            if (AddShot() is { } why)
+            {
+                await CutsceneDialogues.Ask("Add shot", why, []);
+            }
+        });
         AddKeyCommand = ReactiveCommand.Create(() => AddKey());
         ConstantCommand = ReactiveCommand.Create(() => SetInterpolation(CutsceneInterpolation.Constant));
         LinearCommand = ReactiveCommand.Create(() => SetInterpolation(CutsceneInterpolation.Linear));
@@ -233,41 +243,6 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
         {
             Preview.MakeObjects();
         }
-
-        if (change.Node == DataNode.FindChild($".{nameof(CutsceneData.PlaysOnce)}") && !Document.History.IsApplying)
-        {
-            Dispatcher.UIThread.Post(FollowPlaysOnce);
-        }
-    }
-
-    // The queuing instance's persistent flag follows Plays once: the template script tests it, the game sets it at the cutscene's end
-    private void FollowPlaysOnce()
-    {
-        var flags = DataNode.FindChild($".{nameof(CutsceneData.PreviewInstance)}")?.FindChild("[data]")?.FindChild($".{nameof(SerializableAsset.AssetData)}")
-            ?.FindChild($".{nameof(ObjectInstanceData.StateFlags)}");
-        if (flags?.GetValue() is not Twinsanity.TwinsanityInterchange.Enumerations.Enums.InstanceState state)
-        {
-            return;
-        }
-
-        var flag = Twinsanity.TwinsanityInterchange.Enumerations.Enums.InstanceState.PersistentFlag;
-        var wanted = Data.PlaysOnce ? state | flag : state & ~flag;
-        if (wanted == state)
-        {
-            return;
-        }
-
-        Document.History.CloseStep();
-        using (Document.History.BeginGroup(Data.PlaysOnce ? "Gave the queuing instance a persistent flag (Plays once)" : "Took the queuing instance's persistent flag off"))
-        {
-            flags.SetValue(wanted);
-        }
-
-        Document.History.CloseStep();
-        if (Data.PlaysOnce && AssetManager.Get().GetAsset(Data.PreviewInstance) is { } instance && Preview?.Stage?.Chunk is { } chunk)
-        {
-            CutsceneQueuing.WarnFlagSlots(instance, chunk);
-        }
     }
 
     /// <summary>
@@ -275,9 +250,19 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
     /// </summary>
     internal void SceneRebuilt() => OnSceneReady();
 
-    // The chunk's own scene moved one of its instances (the queuing instance among them): the preview follows
+    // The chunk's own scene moved one of its instances (the queuing instance among them): the preview follows. A behaviour changed elsewhere
+    // (the template's timeout) is looked at again with the cutscene
     private void OnAssetChanged(IAsset asset)
     {
+        if (asset is Assets.Code.BehaviourGraph)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                _bakeTimer.Stop();
+                _bakeTimer.Start();
+            }, DispatcherPriority.Background);
+        }
+
         if (Preview == null)
         {
             return;
@@ -292,6 +277,8 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
             }
         }, DispatcherPriority.Background);
     }
+
+    private void OnObjectsRebuilt(PropertyNode rebuilt) => ShowFrame();
 
     private void OnSceneReady()
     {
@@ -358,6 +345,8 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
                 Playback = new CutscenePlayback(result.Bake);
                 Refusals = result.Refusals;
                 Refusal = result.Refusals.Count == 0 ? null : string.Join("; ", result.Refusals);
+                // What the build warns of, read here: the queuing object's messages change on this thread
+                Warning = CutsceneTemplate.TimeoutWarning(Cutscene, Data);
                 Length = Playback.Frames;
                 if (_showOnceBaked && Preview != null)
                 {
@@ -470,12 +459,15 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
         Music.Play();
     }
 
+    // Stopped on a whole frame, the one keys are put at: paused mid-frame, the viewport showed a pose between two frames and a gizmo's drag
+    // keyed the frame it rounds to from there
     public void Pause()
     {
         _timer.Stop();
         _clock.Reset();
         IsPlaying = false;
         Music.Pause();
+        Frame = KeyFrame;
     }
 
     public void Stop()
@@ -688,6 +680,21 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
         }
 
         return new vec3(CutsceneEdits.ChannelOf(channels[3]).ValueAt(frame, 0), CutsceneEdits.ChannelOf(channels[4]).ValueAt(frame, 0), CutsceneEdits.ChannelOf(channels[5]).ValueAt(frame, 0));
+    }
+
+    /// <summary>
+    /// Where an actor (the shot playing at the frame for none) is at the frame by its keys, in the world
+    /// </summary>
+    internal mat4 PlaceAt(int? actor, int frame)
+    {
+        if (ChannelsOf(actor, frame) is not { } channels)
+        {
+            return Origin;
+        }
+
+        var position = new vec3(CutsceneEdits.ChannelOf(channels[0]).ValueAt(frame, 0), CutsceneEdits.ChannelOf(channels[1]).ValueAt(frame, 0), CutsceneEdits.ChannelOf(channels[2]).ValueAt(frame, 0));
+        var turns = TurnsAt(actor, frame);
+        return CutsceneView.PlaceOf(Origin, position, new vec3(glm.Radians(turns.x), glm.Radians(turns.y), glm.Radians(turns.z)));
     }
 
     private bool Steps(TimelineLane lane) => lane.Kind == TimelineLaneKind.Visible;
@@ -1022,13 +1029,37 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
     }
 
     /// <summary>
-    /// A shot cut to at the playhead, keyed where the camera is there; the frame's own shot when it's the first's
+    /// A shot cut to at the playhead, keyed where the camera is there, the playhead moved to it: at the frame nearest the playhead the build
+    /// takes a cut at (within the cutscene past its first frame, a frame of its own <see cref="CutsceneBaker.LeastFramesBetweenCuts"/> from
+    /// every other cut), the first shot from the start. Why it can't be cut to anywhere otherwise, nothing added
     /// </summary>
-    public void AddShot()
+    public string? AddShot()
     {
-        var at = Math.Max(KeyFrame, 0);
+        var frames = Data.Frames;
+        var shots = Data.Camera.InOrder();
+        int at;
+        if (shots.Count == 0)
+        {
+            at = 0;
+        }
+        else if (CutFrameNear(KeyFrame) is { } free)
+        {
+            at = free;
+        }
+        else
+        {
+            return frames < 2
+                ? $"{Cutscene.Name} is {frames} frame long: a shot after the first one cuts to it past its first frame"
+                : $"Every frame of {Cutscene.Name} past its first is less than {CutsceneBaker.LeastFramesBetweenCuts} frames from another cut: make it longer or move a cut";
+        }
+
         var camera = Playback?.At(at).Camera;
         var name = $"Shot {Data.Camera.Shots.Count + 1}";
+        if (IsPlaying)
+        {
+            Pause();
+        }
+
         Document.History.CloseStep();
         using (Document.History.BeginGroup($"Cut to {name} at frame {at}"))
         {
@@ -1036,6 +1067,33 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
         }
 
         Document.History.CloseStep();
+        Scrub(at);
+        return null;
+    }
+
+    // The frame nearest the one given that a new cut can go at: past the first frame (the first shot plays from it), apart from the first shot's
+    // own frame and the cuts' by the least frames the game takes between two
+    private int? CutFrameNear(int frame)
+    {
+        var shots = Data.Camera.InOrder();
+        var first = shots[0].Shot.Start;
+        var cuts = shots.Skip(1).Select(shot => shot.Start).ToList();
+        bool Takes(int candidate) => candidate >= 1 && candidate < Data.Frames && candidate != first &&
+                                     cuts.All(cut => Math.Abs(candidate - cut) >= CutsceneBaker.LeastFramesBetweenCuts);
+        for (var distance = 0; distance < Data.Frames; distance++)
+        {
+            if (Takes(frame - distance))
+            {
+                return frame - distance;
+            }
+
+            if (Takes(frame + distance))
+            {
+                return frame + distance;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -1089,7 +1147,9 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
 
     public void Dispose()
     {
+        // Not playing any more: a music track still being read would start playing once it's read
         _timer.Stop();
+        IsPlaying = false;
         _bakeTimer.Stop();
         Music.Dispose();
         Viewport?.StopLookingThrough();

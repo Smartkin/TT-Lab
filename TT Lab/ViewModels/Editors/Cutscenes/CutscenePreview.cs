@@ -26,16 +26,16 @@ internal sealed class CutscenePreview
     private CutsceneCameraVisual? _cameraVisual;
     private bool _isMaking;
     private bool _needsMakingAgain;
-    private readonly HashSet<LabURI> _hidden = [];
+    // The chunk's objects the preview hid, shown again once their instance isn't taken over
+    private readonly HashSet<ViewportObject> _hidden = new(ReferenceEqualityComparer.Instance);
 
-    // An actor's object, the OGI it's of and where it was shown last
+    // An actor's object and the OGI it's of
     private sealed class ActorObject(int actor, LabURI ogi, ViewportObject viewportObject, OGI? render)
     {
         public int Actor { get; } = actor;
         public LabURI Ogi { get; } = ogi;
         public ViewportObject Object { get; } = viewportObject;
         public OGI? Render { get; } = render;
-        public mat4 Shown { get; set; } = mat4.Identity;
     }
 
     public CutscenePreview(CutsceneEditorViewModel editor, ViewportViewModel viewport)
@@ -62,8 +62,6 @@ internal sealed class CutscenePreview
     /// The transform target being dragged, whose object the playhead doesn't move meanwhile
     /// </summary>
     internal KeyTarget? Dragged { get; set; }
-
-    internal mat4 CameraShown { get; private set; } = mat4.Identity;
 
     /// <summary>
     /// The actors' and the camera's objects made again for the cutscene's actors as they are
@@ -159,11 +157,12 @@ internal sealed class CutscenePreview
     }
 
     /// <summary>
-    /// Shows the moment: actors where the tracks put them in the queuing instance's space, posed, shown or hidden; the camera where its shot is
+    /// Shows the moment: actors where the tracks put them in the queuing instance's space, posed, shown or hidden; the camera where its shot is.
+    /// All of it on the UI thread, which hands transforms, bones and blend weights to the render thread through its context's queue
+    /// (<c>Renderable.QueueRenderTransform</c>): posing on the render thread read the model's transform while the UI thread moved it
     /// </summary>
     public void Show(CutsceneMoment moment, mat4 origin, bool hidesCamera)
     {
-        var context = _viewport.GetRenderContext();
         var shown = new HashSet<int>();
         foreach (var actorMoment in moment.Actors)
         {
@@ -175,40 +174,35 @@ internal sealed class CutscenePreview
 
             shown.Add(actor.Actor);
             var world = CutsceneView.PlaceOf(origin, actorMoment.Position, actorMoment.Turns);
-            actor.Shown = world;
             if (Dragged?.Actor != actor.Actor)
             {
                 actor.Object.Render.SetLocalTransform(world);
             }
 
             actor.Object.Render.IsVisible = actorMoment.Visible;
-            if (actor.Render == null || context == null || !AssetManager.Get().DoesAssetExist(actor.Ogi))
+            if (actor.Render == null || !AssetManager.Get().DoesAssetExist(actor.Ogi))
             {
                 continue;
             }
 
             var pose = CutscenePlayback.PoseOf(actorMoment, AssetManager.Get().GetAssetData<OGIData>(actor.Ogi));
             var render = actor.Render;
-            context.QueueRenderAction(() =>
+            render.ResetPose();
+            foreach (var joint in pose.Joints)
             {
-                render.ResetPose();
-                foreach (var joint in pose.Joints)
-                {
-                    render.SetInheritScaleForJoint(joint.Index, joint.InheritScale);
-                    render.ApplyTransformToJoint(joint.Index, joint.Translation, joint.Scale, joint.Rotation);
-                }
+                render.SetInheritScaleForJoint(joint.Index, joint.InheritScale);
+                render.ApplyTransformToJoint(joint.Index, joint.Translation, joint.Scale, joint.Rotation);
+            }
 
-                if (pose.Weights != null)
-                {
-                    render.ApplyWeightsToBlendSkin(pose.Weights);
-                }
-            });
+            if (pose.Weights != null)
+            {
+                render.ApplyWeightsToBlendSkin(pose.Weights);
+            }
         }
 
         // Actors the bake left out (an OGI the game can't play) stand at the instance at rest
         foreach (var actor in _actors.Where(actor => !shown.Contains(actor.Actor)))
         {
-            actor.Shown = origin;
             if (Dragged?.Actor != actor.Actor)
             {
                 actor.Object.Render.SetLocalTransform(origin);
@@ -223,7 +217,6 @@ internal sealed class CutscenePreview
         if (moment.Camera is { } camera)
         {
             var world = CutsceneView.PlaceOf(origin, camera.Position, camera.Turns);
-            CameraShown = world;
             if (Dragged is not { Actor: null })
             {
                 _camera.Render.SetLocalTransform(world);
@@ -246,41 +239,48 @@ internal sealed class CutscenePreview
         }
     }
 
-    internal mat4 ShownOf(int actor) => _actors.FirstOrDefault(each => each.Actor == actor)?.Shown ?? mat4.Identity;
-
     /// <summary>
-    /// The chunk's instances the actors take over hidden while the cutscene shows, the others shown again; moved in the chunk's own scene, an
-    /// instance goes where it is now
+    /// The chunk's instances the actors take over hidden while the cutscene shows, the others shown again. The objects the viewport has now: a
+    /// chunk's object made again (Blender writing its model, its object's model changing) came back shown when they were the ones the stage
+    /// was built with
     /// </summary>
-    public void HideTakenOver(IEnumerable<LabURI> instances)
-    {
-        var stage = Stage;
-        if (stage == null)
-        {
-            return;
-        }
+    public void HideTakenOver(IEnumerable<LabURI> instances) => HideTakenOver(instances, _viewport.GetViewportObjects());
 
+    internal void HideTakenOver(IEnumerable<LabURI> instances, IEnumerable<ViewportObject> objects)
+    {
         var hide = instances.ToHashSet();
-        foreach (var (uri, objects) in stage.Instances)
+        var current = new HashSet<ViewportObject>(ReferenceEqualityComparer.Instance);
+        foreach (var (uri, viewportObject) in ChunkInstanceObjects(objects))
         {
+            current.Add(viewportObject);
             var hidden = hide.Contains(uri);
-            if (hidden == _hidden.Contains(uri))
+            if (hidden == _hidden.Contains(viewportObject))
             {
                 continue;
             }
 
-            foreach (var viewportObject in objects)
-            {
-                viewportObject.Render.IsVisible = !hidden;
-            }
-
+            viewportObject.Render.IsVisible = !hidden;
             if (hidden)
             {
-                _hidden.Add(uri);
+                _hidden.Add(viewportObject);
             }
             else
             {
-                _hidden.Remove(uri);
+                _hidden.Remove(viewportObject);
+            }
+        }
+
+        _hidden.IntersectWith(current);
+    }
+
+    // The viewport's objects of the chunk's object instances, by their instances: not the editor's own (the actors, the camera)
+    private static IEnumerable<(LabURI Instance, ViewportObject Object)> ChunkInstanceObjects(IEnumerable<ViewportObject> objects)
+    {
+        foreach (var viewportObject in objects)
+        {
+            if (!viewportObject.IsKeptByItsEditor && viewportObject.Property.Find("[data]")?.GetValue() is Assets.Instance.ObjectInstance instance)
+            {
+                yield return (instance.URI, viewportObject);
             }
         }
     }
@@ -290,12 +290,12 @@ internal sealed class CutscenePreview
     /// </summary>
     public void Follow(IAsset instance)
     {
-        if (Stage is not { } stage || !stage.Instances.TryGetValue(instance.URI, out var objects) || instance.GetData<AssetData.Instance.ObjectInstanceData>() is not { } data)
+        if (Stage == null || instance is not Assets.Instance.ObjectInstance || instance.GetData<AssetData.Instance.ObjectInstanceData>() is not { } data)
         {
             return;
         }
 
-        foreach (var viewportObject in objects)
+        foreach (var viewportObject in ChunkInstanceObjects(_viewport.GetViewportObjects()).Where(entry => entry.Instance == instance.URI).Select(entry => entry.Object))
         {
             viewportObject.Render.SetPosition(new vec3(data.Position.X, data.Position.Y, data.Position.Z));
             viewportObject.Render.SetRotation(new quat(new vec3(glm.Radians(data.Rotation.X), glm.Radians(data.Rotation.Y), glm.Radians(data.Rotation.Z))));
@@ -303,20 +303,17 @@ internal sealed class CutscenePreview
     }
 
     /// <summary>
-    /// Keys a gizmo's drag of an actor (none for the camera) at the playhead: its place and turn where the drag has got to, in the queuing
-    /// instance's space, each turn nearest the one it had. The drag is one step of the history (the viewport's), given up on the keys it put
-    /// in go
+    /// Keys a gizmo's drag of an actor (none for the camera) at the playhead's whole frame once it's let go of: its place and turn there moved
+    /// as far as the drag went, in the queuing instance's space, each turn nearest the one it had. The keys go into the drag's step of the
+    /// history (the viewport's); given up on (Escape) nothing is keyed, so no step is left and the keys there keep their values. It keyed as
+    /// it went, from the pose shown (between two frames after a pause mid-playback), and Escape only took out the keys it had put in
     /// </summary>
     internal sealed class KeyTarget(CutsceneEditorViewModel editor, CutscenePreview preview, int? actor) : IViewportTransformTarget
     {
-        private mat4 _start;
         private bool _dragging;
         private int _frame;
-        private vec3 _startPosition;
-        private vec3 _startTurns;
-        private bool _moved;
-        private bool _turned;
-        private readonly List<(PropertyNode Channel, PropertyNode Key)> _made = [];
+        private mat4 _start;
+        private mat4 _transform = mat4.Identity;
 
         public int? Actor => actor;
 
@@ -325,72 +322,80 @@ internal sealed class CutscenePreview
             if (!_dragging)
             {
                 _dragging = true;
-                _moved = false;
-                _turned = false;
-                _made.Clear();
                 preview.Dragged = this;
-                _start = actor is { } index ? preview.ShownOf(index) : preview.CameraShown;
+                if (editor.IsPlaying)
+                {
+                    editor.Pause();
+                }
+
                 _frame = editor.KeyFrame;
-                (_startPosition, _startTurns) = CutsceneView.ValuesOf(editor.Origin, _start, editor.TurnsAt(actor, _frame));
+                _start = editor.PlaceAt(actor, _frame);
             }
 
-            var world = transform * _start;
-            var (position, turns) = CutsceneView.ValuesOf(editor.Origin, world, _startTurns);
-            var channels = editor.ChannelsOf(actor, _frame);
-            if (channels == null)
-            {
-                return;
-            }
-
-            // Once keyed the drag keys them to the end, back where they were when it's given up on
-            _moved |= (position - _startPosition).Length > 1e-5f;
-            _turned |= (turns - _startTurns).Length > 1e-4f;
-            if (_moved)
-            {
-                Key(channels[0], position.x);
-                Key(channels[1], position.y);
-                Key(channels[2], position.z);
-            }
-
-            if (_turned)
-            {
-                Key(channels[3], turns.x);
-                Key(channels[4], turns.y);
-                Key(channels[5], turns.z);
-            }
-        }
-
-        private void Key(PropertyNode channel, float value)
-        {
-            var had = CutsceneEdits.KeyAt(channel, _frame);
-            var key = CutsceneEdits.SetKey(channel, _frame, value);
-            if (had == null)
-            {
-                _made.Add((channel, key));
-            }
+            // The gizmo moves the object itself meanwhile
+            _transform = transform;
         }
 
         public void Commit()
         {
+            if (!_dragging)
+            {
+                return;
+            }
+
+            var transform = _transform;
             End();
+            if (editor.ChannelsOf(actor, _frame) is not { } channels)
+            {
+                return;
+            }
+
+            var startTurns = editor.TurnsAt(actor, _frame);
+            var (startPosition, _) = CutsceneView.ValuesOf(editor.Origin, _start, startTurns);
+            var (position, turns) = CutsceneView.ValuesOf(editor.Origin, transform * _start, startTurns);
+            var moved = (position - startPosition).Length > 1e-5f;
+            if (moved)
+            {
+                CutsceneEdits.SetKey(channels[0], _frame, position.x);
+                CutsceneEdits.SetKey(channels[1], _frame, position.y);
+                CutsceneEdits.SetKey(channels[2], _frame, position.z);
+            }
+
+            var turned = (turns - startTurns).Length > 1e-4f;
+            if (turned)
+            {
+                CutsceneEdits.SetKey(channels[3], _frame, turns.x);
+                CutsceneEdits.SetKey(channels[4], _frame, turns.y);
+                CutsceneEdits.SetKey(channels[5], _frame, turns.z);
+            }
+
+            if (!moved && !turned)
+            {
+                preview.Dragged = null;
+                editor.ShowFrame();
+                return;
+            }
+
+            // The object stays where the drag left it until the cutscene is baked again with its keys
+            editor.ShowFrameOnceBaked();
         }
 
         public void Cancel()
         {
-            foreach (var (channel, key) in _made)
+            if (!_dragging)
             {
-                CutsceneEdits.KeysOf(channel).RemoveElement(key);
+                return;
             }
 
             End();
+            preview.Dragged = null;
+            editor.ShowFrame();
         }
 
-        // The object stays where the drag left it until the cutscene is baked again with its keys
         private void End()
         {
             _dragging = false;
-            _made.Clear();
-            editor.ShowFrameOnceBaked();
+            _transform = mat4.Identity;
         }
     }
 }

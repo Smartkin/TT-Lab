@@ -299,7 +299,8 @@ public sealed class CutscenePreviewTests : IDisposable
         Assert.Equal([CutsceneFiles.WhyNoCutscenes(_project.Project, TT_Lab.Project.Project.GamePlatform.PS2)!], CutsceneFiles.Refusals(_project.Project, _cutscene, data));
     }
 
-    // Playing once through its instance's persistent flag shifts the flag slots of the chunk's flagged instances made after it
+    // Playing once through its instance's persistent flag in the saved store (bits 6 and 7) shifts the flag slots of the chunk's instances
+    // made after it that keep theirs in that store, which games save; a flag of the other store is cleared whenever the chunk loads
     [Fact]
     public void APlayedOnceCutsceneWarnsAboutTheFlagSlotsItShifts()
     {
@@ -308,7 +309,7 @@ public sealed class CutscenePreviewTests : IDisposable
         var before = AddInstance("Before", "levels/beach", queued);
         var after = AddInstance("After", "levels/beach", queued);
         (instance.ID, before.ID, after.ID) = (5, 2, 9);
-        var flagged = Twinsanity.TwinsanityInterchange.Enumerations.Enums.InstanceState.PersistentFlag;
+        var flagged = CutsceneFiles.PlaysOnceFlags;
         ((IAsset)instance).GetData<ObjectInstanceData>().StateFlags = flagged;
         ((IAsset)before).GetData<ObjectInstanceData>().StateFlags = flagged;
         var chunk = AddChunk("levels/beach", instance, before, after);
@@ -318,9 +319,36 @@ public sealed class CutscenePreviewTests : IDisposable
         data.PlaysOnce = true;
 
         Assert.Null(CutsceneFiles.FlagSlotWarning(data, "CUT"));
+        ((IAsset)after).GetData<ObjectInstanceData>().StateFlags = Twinsanity.TwinsanityInterchange.Enumerations.Enums.InstanceState.PersistentFlag;
+        Assert.Null(CutsceneFiles.FlagSlotWarning(data, "CUT"));
         ((IAsset)after).GetData<ObjectInstanceData>().StateFlags = flagged;
-        Assert.Contains("1 flagged instances made after it", CutsceneFiles.FlagSlotWarning(data, "CUT"));
+        Assert.Contains("1 instances made after it keeping a flag in the saved store", CutsceneFiles.FlagSlotWarning(data, "CUT"));
         data.PlaysOnce = false;
         Assert.Null(CutsceneFiles.FlagSlotWarning(data, "CUT"));
+    }
+
+    // The template's timeout is the cutscene's length when it was made: a cutscene grown past it less the margin is warned about while the
+    // queuing object runs the template made for it and that still waits with its Timeout packet
+    [Fact]
+    public void ACutsceneLongerThanItsTemplatesTimeoutIsWarnedAbout()
+    {
+        var data = NewCutscene(100);
+        _cutscene.SetData(data);
+        var graph = _project.Add(new BehaviourGraph(), CutsceneTemplate.BehaviourName(_cutscene), 0x41, _project.Project.Ps2Package);
+        var script = CutsceneTemplate.Script(graph.Name, "CUT", 100);
+        graph.SetData(new TT_Lab.AssetData.Code.Behaviour.BehaviourGraphData(graph) { Graph = script });
+        ((IAsset)_queuing).GetData<GameObjectData>().TriggerBehaviours.Add(new TT_Lab.AssetData.Code.Object.ObjectTriggerBehaviourData { TriggerBehaviour = graph.URI, MessageID = 1 });
+
+        Assert.Equal(14.0, CutsceneTemplate.TimeoutOf(script));
+        Assert.Null(CutsceneTemplate.TimeoutWarning(_cutscene, data));
+        data.Frames = 250;
+        Assert.Contains("COM_CTS_CUT's Timeout packet cancels it after 14.0 s: give the packet's Delay 20.0 s", CutsceneTemplate.TimeoutWarning(_cutscene, data));
+
+        // The user's own waiting, or another graph running it, is theirs
+        ((IAsset)graph).GetData<TT_Lab.AssetData.Code.Behaviour.BehaviourGraphData>().Graph = script.Replace("packet Timeout", "packet Wait").Replace("ControlPacket(Timeout)", "ControlPacket(Wait)");
+        Assert.Null(CutsceneTemplate.TimeoutWarning(_cutscene, data));
+        ((IAsset)graph).GetData<TT_Lab.AssetData.Code.Behaviour.BehaviourGraphData>().Graph = script;
+        ((IAsset)_queuing).GetData<GameObjectData>().TriggerBehaviours.Clear();
+        Assert.Null(CutsceneTemplate.TimeoutWarning(_cutscene, data));
     }
 }

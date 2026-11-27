@@ -37,6 +37,7 @@ internal sealed class CutsceneMusicViewModel : ReactiveObject, IDisposable
     private double _length;
     private int _loading;
     private bool _isShowing;
+    private bool _isDisposed;
 
     public CutsceneMusicViewModel(CutsceneEditorViewModel editor)
     {
@@ -207,6 +208,11 @@ internal sealed class CutsceneMusicViewModel : ReactiveObject, IDisposable
     // The track read in the background: its waveform, its wave file for playing
     private void LoadTrack()
     {
+        if (_isDisposed)
+        {
+            return;
+        }
+
         var music = _editor.Data.Music;
         ReadBanks();
         if (!music.HasTrack || _banks == null)
@@ -244,12 +250,13 @@ internal sealed class CutsceneMusicViewModel : ReactiveObject, IDisposable
             }
         }).ContinueWith(task => Dispatcher.UIThread.Post(() =>
         {
-            _read[key] = task.Result;
-            if (loading != _loading)
+            // Its editor closed (or made again over another program's changes) while the track was read: nothing plays it any more
+            if (loading != _loading || _isDisposed)
             {
                 return;
             }
 
+            _read[key] = task.Result;
             Unload();
             _loaded = key;
             if (task.Result is not { } track)
@@ -268,6 +275,11 @@ internal sealed class CutsceneMusicViewModel : ReactiveObject, IDisposable
 
     private void MakePlayer(byte[] wave)
     {
+        if (_isDisposed)
+        {
+            return;
+        }
+
         try
         {
             var audio = Locator.Current.GetService<IAudioService>();
@@ -367,5 +379,10 @@ internal sealed class CutsceneMusicViewModel : ReactiveObject, IDisposable
         }
     }
 
-    public void Dispose() => Unload();
+    public void Dispose()
+    {
+        _isDisposed = true;
+        _loading++;
+        Unload();
+    }
 }

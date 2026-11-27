@@ -20,6 +20,8 @@ using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Cutscenes;
+using TT_Lab.ViewModels.Interfaces;
+using TT_Lab.Tools.Blender;
 using Twinsanity.AgentLab;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Common.Animation;
@@ -316,8 +318,9 @@ public sealed class CutsceneEditorTests : IDisposable
             TwinIdGeneratorServiceProvider.GetGenerator<LevelChunk>(), asset => AssetDataFactory.CreateChunkData(folder, asset))!;
     }
 
-    // The queuing instance and its trigger go into the preview chunk as one step of its document, saved; the object's trigger message runs
-    // the template, the cutscene plays at the instance, and with Plays once the instance has a persistent flag
+    // The queuing instance and its trigger go into the preview chunk as one step of its scene, which the user saves: the chunk's tab opened
+    // when it has none. The object's trigger message runs the template, the cutscene plays at the instance, and with Plays once the instance
+    // keeps a persistent flag in the chunk's saved store
     [AvaloniaFact]
     public async Task TheQueuingInstanceIsPlacedWithATriggerStartingIt()
     {
@@ -327,13 +330,19 @@ public sealed class CutsceneEditorTests : IDisposable
         var (document, editor) = Open();
         var answers = new Queue<int?>([0]);
         CutsceneDialogues.Ask = (_, _, _) => Task.FromResult(answers.Dequeue());
+        var opened = new List<LevelChunk>();
+        CutsceneDialogues.OpenChunk = opening =>
+        {
+            opened.Add(opening);
+            return Task.CompletedTask;
+        };
 
         await CutsceneQueuing.PlaceInstanceAsync(editor);
 
         var instance = AssetManager.Get().GetAsset<ObjectInstance>(Data.PreviewInstance);
         var instanceData = ((IAsset)instance).GetData<ObjectInstanceData>();
         Assert.Equal(_queuing.URI, instanceData.ObjectId);
-        Assert.True(instanceData.StateFlags.HasFlag(Enums.InstanceState.PersistentFlag));
+        Assert.Equal(CutsceneFiles.PlaysOnceFlags, instanceData.StateFlags & CutsceneFiles.PlaysOnceFlags);
         var trigger = chunk.ChunkResources.Select(uri => AssetManager.Get().GetAsset(uri)).OfType<Trigger>().Single();
         var triggerData = ((IAsset)trigger).GetData<TriggerData>();
         Assert.Equal([instance.URI], triggerData.Instances);
@@ -345,10 +354,18 @@ public sealed class CutsceneEditorTests : IDisposable
         var script = graph.GetData<BehaviourGraphData>().Graph;
         Assert.Contains("QueueObjectVideo(CUT);", script);
         Assert.False(AgentLabCompiler.Check(script, "ActionDefinitionsPs2.lab", new TT_Lab.Assets.Code.Resolvers.LabReferenceResolver(graph)).IsError);
-        // Saved with the chunk, a step of the cutscene's document for the rest
+        // A step of the chunk's scene, not saved, a step of the cutscene's document for the rest
+        Assert.Equal([chunk], opened);
         Assert.Contains(instance.URI, chunk.ChunkResources);
-        Assert.False(((SerializableAsset)instance).IsUnsaved);
+        Assert.True(((SerializableAsset)instance).IsUnsaved);
+        var scene = LinkedDocuments.Find(chunk)!.Document;
+        Assert.True(scene.IsDirty);
         Assert.True(document.IsDirty);
+        scene.History.Undo();
+        Assert.DoesNotContain(instance.URI, chunk.ChunkResources);
+        Assert.DoesNotContain(trigger.URI, chunk.ChunkResources);
+        scene.History.Redo();
+        Assert.Contains(trigger.URI, chunk.ChunkResources);
 
         // Again, the template made before is the one run, the level's start runs it as the instance's spawn behaviour
         answers = new Queue<int?>([1]);
@@ -358,30 +375,263 @@ public sealed class CutsceneEditorTests : IDisposable
         Assert.Equal(graph.URI, second.SpawnScript);
         Assert.Single(chunk.ChunkResources.Select(uri => AssetManager.Get().GetAsset(uri)).OfType<Trigger>());
         editor.Dispose();
+        LinkedDocuments.Forget(chunk.URI);
     }
 
-    // Plays once follows onto the queuing instance: its persistent flag the template tests
+    private IAsset MakeLayoutInstance(LevelChunk chunk, Type type, string name, Enums.Layouts layout, bool listed = true)
+    {
+        var asset = AssetFactory.CreateAsset(type, chunk.GetChunkFolder(), name, string.Empty,
+            TwinIdGeneratorServiceProvider.GetGeneratorForChunk(type, chunk.AdditionalPath!, chunk.Package, layout), made =>
+            {
+                ((SerializableInstance)made).Chunk = chunk.AdditionalPath!;
+                made.AdditionalPath = chunk.AdditionalPath;
+                ((SerializableInstance)made).RegenerateLinks();
+                if (type == typeof(ObjectInstance))
+                {
+                    made.SetData(new ObjectInstanceData(made) { ObjectId = _queuing.URI });
+                    return AssetCreationStatus.Success;
+                }
+
+                return AssetDataFactory.CreateTriggerData(made);
+            }, layout)!;
+        if (listed)
+        {
+            chunk.ChunkResources.Add(asset.URI);
+        }
+
+        return asset;
+    }
+
+    // The trigger finds the instance among its own layout's instances: both go into the trigger's layout, wherever the chunk keeps most of its
+    // object instances (the beach's crates)
     [AvaloniaFact]
-    public void PlaysOnceGivesTheQueuingInstanceItsFlag()
+    public async Task TheInstanceGoesIntoItsTriggersLayout()
     {
         var chunk = CreateChunk("beach");
-        var instance = (ObjectInstance)AssetFactory.CreateAsset(typeof(ObjectInstance), chunk.GetChunkFolder(), "Queued", string.Empty,
-            TwinIdGeneratorServiceProvider.GetGeneratorForChunk(typeof(ObjectInstance), chunk.AdditionalPath!, chunk.Package, Enums.Layouts.LAYER_1), asset =>
-            {
-                ((SerializableInstance)asset).Chunk = chunk.AdditionalPath!;
-                asset.AdditionalPath = chunk.AdditionalPath;
-                ((SerializableInstance)asset).RegenerateLinks();
-                asset.SetData(new ObjectInstanceData(asset) { ObjectId = _queuing.URI });
-                return AssetCreationStatus.Success;
-            }, Enums.Layouts.LAYER_1)!;
+        MakeLayoutInstance(chunk, typeof(ObjectInstance), "CrateA", Enums.Layouts.LAYER_6);
+        MakeLayoutInstance(chunk, typeof(ObjectInstance), "CrateB", Enums.Layouts.LAYER_6);
+        MakeLayoutInstance(chunk, typeof(Trigger), "Trig", Enums.Layouts.LAYER_2);
+        Data.PreviewChunk = chunk.URI;
+        var (_, editor) = Open();
+        CutsceneDialogues.Ask = (_, _, _) => Task.FromResult<int?>(0);
+        CutsceneDialogues.OpenChunk = _ => Task.CompletedTask;
+
+        await CutsceneQueuing.PlaceInstanceAsync(editor);
+
+        var instance = AssetManager.Get().GetAsset(Data.PreviewInstance);
+        var trigger = chunk.ChunkResources.Select(uri => AssetManager.Get().GetAsset(uri)).OfType<Trigger>().Single(each => each.Name != "Trig");
+        Assert.Equal((int)Enums.Layouts.LAYER_2, trigger.LayoutID);
+        Assert.Equal(trigger.LayoutID, instance.LayoutID);
+        var indexes = new LayoutIndexes(chunk.AdditionalPath!, chunk.ChunkResources.Select(uri => AssetManager.Get().GetAsset(uri)));
+        Assert.Null(Xunit.Record.Exception(() => indexes.InstanceReference(trigger.LayoutID ?? 0, instance)));
+        editor.Dispose();
+        LinkedDocuments.Forget(chunk.URI);
+    }
+
+    // Plays once follows onto the queuing instance in its own step: a persistent flag the template tests, kept in the chunk's saved store the
+    // cutscene's end writes it into
+    [AvaloniaFact]
+    public void PlaysOnceGivesTheQueuingInstanceItsFlagsInTheSameStep()
+    {
+        var chunk = CreateChunk("beach");
+        var instance = MakeLayoutInstance(chunk, typeof(ObjectInstance), "Queued", Enums.Layouts.LAYER_1, listed: false);
         Data.PreviewInstance = instance.URI;
         var (document, editor) = Open();
+        var before = document.History.Current;
+        var flags = () => instance.GetData<ObjectInstanceData>().StateFlags & CutsceneFiles.PlaysOnceFlags;
+        Assert.Equal((Enums.InstanceState)0, flags());
 
         document.PropertyGraph.Find("Root.AssetData.PlaysOnce")!.SetValue(true);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.True(((IAsset)instance).GetData<ObjectInstanceData>().StateFlags.HasFlag(Enums.InstanceState.PersistentFlag));
+        Assert.Equal(CutsceneFiles.PlaysOnceFlags, flags());
+        Assert.Same(before, document.History.Current.Parent);
+        document.History.Undo();
+        Assert.False(Data.PlaysOnce);
+        Assert.Equal((Enums.InstanceState)0, flags());
+        document.History.Redo();
+        Assert.Equal(CutsceneFiles.PlaysOnceFlags, flags());
         editor.Dispose();
+    }
+
+    // Actors added before the cutscene has a queuing object have no slot; given one, it gets their models in its slots and they their slots,
+    // in the step giving it
+    [AvaloniaFact]
+    public void AQueuingObjectGivenLaterGetsTheActorsModels()
+    {
+        Data.QueuingObject = LabURI.Empty;
+        Data.Actors.Clear();
+        var fresh = _project.Add(new GameObject(), "LATER", 0x31);
+        fresh.SetData(new GameObjectData(fresh));
+        var other = AddOgi("Other");
+        var (document, editor) = Open();
+        editor.AddActor(_ogi.URI);
+        editor.AddActor(other.URI);
+        Assert.Equal([CutsceneEdits.NoSlot, CutsceneEdits.NoSlot], Data.Actors.Select(actor => actor.ModelSlot));
+
+        document.History.CloseStep();
+        using (document.History.BeginGroup("Picked the queuing object"))
+        {
+            document.PropertyGraph.Find("Root.AssetData.QueuingObject")!.SetValue(fresh.URI);
+        }
+
+        document.History.CloseStep();
+        var slots = ((IAsset)fresh).GetData<GameObjectData>().ModelSlots;
+        Assert.Equal([LabURI.Empty, _ogi.URI, other.URI], slots.Select(slot => slot.Ogi));
+        Assert.Equal([1, 2], Data.Actors.Select(actor => actor.ModelSlot));
+        Assert.Null(CutsceneBaker.WhyRefused(Data));
+        document.History.Undo();
+        Assert.Equal([CutsceneEdits.NoSlot, CutsceneEdits.NoSlot], Data.Actors.Select(actor => actor.ModelSlot));
+        Assert.Empty(slots);
+        editor.Dispose();
+    }
+
+    private sealed class CountingAudio : TT_Lab.Services.IAudioService
+    {
+        public int Made { get; private set; }
+
+        public SoundFlow.Components.SoundPlayer CreateSoundPlayer(MemoryStream audio)
+        {
+            Made++;
+            return null!;
+        }
+    }
+
+    // A track still being read when the editor closes (or a hot reload makes it again) plays nothing: it played on with nothing to stop it
+    [AvaloniaFact]
+    public void MusicReadAfterTheEditorClosedDoesntPlay()
+    {
+        var disc = Path.Combine(Path.GetTempPath(), "TT Lab Tests", Guid.NewGuid().ToString("N"));
+        TestMusicBanks.Write(Path.Combine(disc, "CRASH6"), "MUSIC", TestMusicBanks.Mono("BEACH", TestMusicBanks.Samples(2800)));
+        _project.Project.DiscContentPathPS2 = disc;
+        Data.Music.HasTrack = true;
+        Data.Music.Track = 0;
+        var audio = new CountingAudio();
+        Splat.Locator.CurrentMutable.Register(() => audio, typeof(TT_Lab.Services.IAudioService));
+        try
+        {
+            var (_, closed) = Open();
+            closed.Play();
+            closed.Dispose();
+            var (_, open) = Open();
+            open.Play();
+
+            var started = DateTime.UtcNow;
+            while (audio.Made == 0 && DateTime.UtcNow - started < TimeSpan.FromSeconds(10))
+            {
+                Dispatcher.UIThread.RunJobs();
+                Thread.Sleep(10);
+            }
+
+            for (var wait = 0; wait < 30; wait++)
+            {
+                Dispatcher.UIThread.RunJobs();
+                Thread.Sleep(10);
+            }
+
+            Assert.Equal(1, audio.Made);
+            Assert.False(closed.IsPlaying);
+            open.Dispose();
+        }
+        finally
+        {
+            Splat.Locator.CurrentMutable.UnregisterCurrent(typeof(TT_Lab.Services.IAudioService));
+            Directory.Delete(disc, true);
+        }
+    }
+
+    // A gizmo's drag keys the playhead's whole frame from what its keys are there, the pose shown between two frames left out; given up on,
+    // the keys there keep their values and no step is left
+    [AvaloniaFact]
+    public void AGizmoDragKeysTheWholeFrameAndEscapeLeavesNoStep()
+    {
+        var actor = Data.Actors[0];
+        actor.X.Keys.Add(new CutsceneKey { Frame = 0, Value = 0, Interpolation = CutsceneInterpolation.Linear });
+        actor.X.Keys.Add(new CutsceneKey { Frame = 100, Value = 10, Interpolation = CutsceneInterpolation.Linear });
+        actor.Y.Keys.Add(new CutsceneKey { Frame = 60, Value = 5 });
+        var viewport = new ViewportViewModel();
+        var (document, editor) = Open(viewport);
+        // Where a pause mid-playback left the playhead before pausing stopped on whole frames
+        editor.Frame = 30.4;
+
+        var target = new CutscenePreview.KeyTarget(editor, editor.Preview!, 0);
+        using (document.History.BeginGroup("Moved Crash"))
+        {
+            target.Preview(mat4.Translate(1, 0, 0));
+            target.Commit();
+        }
+
+        Assert.Equal(4, actor.X.Keys.Single(key => key.Frame == 30).Value, 4);
+        Assert.Equal(5, actor.Y.Keys.Single(key => key.Frame == 30).Value, 4);
+        editor.Frame = 60;
+        var keyed = document.History.Current;
+        using (document.History.BeginGroup("Moved Crash"))
+        {
+            target.Preview(mat4.Translate(0, 2, 3));
+            target.Cancel();
+        }
+
+        Assert.Same(keyed, document.History.Current);
+        Assert.Equal(5, actor.Y.Keys.Single(key => key.Frame == 60).Value);
+        Assert.DoesNotContain(actor.Z.Keys, key => key.Frame == 60);
+
+        editor.Frame = 41.6;
+        editor.Pause();
+        Assert.Equal(42, editor.Frame);
+        editor.Dispose();
+        viewport.Close();
+    }
+
+    // A new shot goes at the frame nearest the playhead the build takes a cut at, the reason given when there's none
+    [AvaloniaFact]
+    public void AddedShotsCutWhereTheBuildTakesThem()
+    {
+        var (_, editor) = Open();
+        editor.Frame = 0;
+        Assert.Null(editor.AddShot());
+        editor.Frame = 2;
+        Assert.Null(editor.AddShot());
+        editor.Frame = 120;
+        Assert.Null(editor.AddShot());
+
+        Assert.Equal([0, 1, 4, 120], Data.Camera.Shots.Select(shot => shot.Start));
+        Assert.Equal(120, editor.Frame);
+        Assert.DoesNotContain("frame", CutsceneBaker.WhyRefused(Data) ?? string.Empty);
+        editor.Dispose();
+
+        Data.Frames = 3;
+        Data.Camera.Shots.RemoveRange(1, 3);
+        var (_, brief) = Open();
+        brief.Frame = 2;
+        Assert.Null(brief.AddShot());
+        Assert.NotNull(brief.AddShot());
+        Assert.Equal(2, Data.Camera.Shots.Count);
+        brief.Dispose();
+    }
+
+    // The chunk's instances the cutscene takes over stay hidden whatever objects the viewport made of them since (made again when Blender
+    // wrote their model), and show once they aren't taken over
+    [AvaloniaFact]
+    public void TakenOverInstancesStayHiddenThroughRebuilds()
+    {
+        var chunk = CreateChunk("beach");
+        var instance = MakeLayoutInstance(chunk, typeof(ObjectInstance), "Taken", Enums.Layouts.LAYER_1);
+        ((IAsset)chunk).GetData<TT_Lab.AssetData.AbstractAssetData>();
+        var graph = TT_Lab.ViewModels.Editors.PropertyGraph.PropertyGraphBuilder.Build(chunk);
+        var link = graph.Root.FindChild($".{nameof(LevelChunk.ChunkResources)}")!.Children.Single(node => node.GetValue() is LabURI uri && uri == instance.URI);
+        var viewport = new ViewportViewModel();
+        var (_, editor) = Open(viewport);
+        var built = new ViewportObject(new TT_Lab.Rendering.Objects.EditableObject(null!, null, "built"), "built", link);
+        var again = new ViewportObject(new TT_Lab.Rendering.Objects.EditableObject(null!, null, "again"), "again", link);
+
+        editor.Preview!.HideTakenOver([instance.URI], [built]);
+        Assert.False(built.Render.IsVisible);
+        editor.Preview.HideTakenOver([instance.URI], [again]);
+        Assert.False(again.Render.IsVisible);
+        editor.Preview.HideTakenOver([], [again]);
+        Assert.True(again.Render.IsVisible);
+        editor.Dispose();
+        viewport.Close();
     }
 
     private static void Render()

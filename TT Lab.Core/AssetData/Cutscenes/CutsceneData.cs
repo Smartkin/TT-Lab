@@ -437,7 +437,7 @@ internal sealed class CutsceneActor
     public LabURI Ogi { get; set; } = LabURI.Empty;
 
     [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "Model slot", Hint = "The queuing object's model slot the game plays the actor through: a playable character's first model takes the character over, any other is a copy made for the cutscene")]
+    [Editable(Caption = "Model slot", Hint = "The queuing object's model slot the game plays the actor through: a playable character's first model takes the character over, any other is a copy made for the cutscene. -1 while the cutscene has no queuing object, which gets the actors' models in its slots once it's given")]
     public Int32 ModelSlot { get; set; }
 
     [JsonProperty(Required = Required.Always)]

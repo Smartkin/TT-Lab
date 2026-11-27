@@ -80,7 +80,7 @@ internal static class CutsceneFiles
     /// <summary>
     /// Everything that keeps a build from writing the cutscene, as the build and the baker refuse it, the editor's list of why: the version's
     /// builds taking no cutscenes (<see cref="WhyNoCutscenes"/>, NTSC 1.00), no build writing it, no number left in its version, and what the
-    /// game can't play of it (<see cref="CutsceneBaker.WhyRefused"/>, of the queuing object's slots given, its own read without them), but for
+    /// game can't play of it (<see cref="CutsceneBaker.WhyRefused(CutsceneData, IReadOnlyList{LabURI})"/>, of the queuing object's slots given, its own read without them), but for
     /// an unpacked one still as it was, whose kept parts the build writes whatever a bake would refuse
     /// </summary>
     public static IReadOnlyList<string> Refusals(TT_Lab.Project.Project project, Cutscene cutscene, CutsceneData data, IReadOnlyList<LabURI>? slots = null, bool slotsGiven = false)
@@ -112,9 +112,10 @@ internal static class CutsceneFiles
 
     /// <summary>
     /// What a cutscene playing once does to its chunk's persistent flags (Q19), none when it does nothing: its queuing instance (the one it's
-    /// previewed at) has a persistent flag, and the game hands a chunk's flag slots out in the order it makes the instances (layout by layout,
-    /// each in its instances' order), so the flagged instances made after it get the next slot each and games saved before keep their flags
-    /// in the old slots
+    /// previewed at) has a persistent flag in the chunk's saved store (<see cref="PlaysOnceFlags"/>), and the game hands a chunk's flag slots
+    /// out in the order it makes the instances (layout by layout, each in its instances' order), so the instances made after it keeping a
+    /// flag in the saved store get the next slot each and games saved before keep their flags in the old slots (the other store is cleared
+    /// whenever the chunk loads)
     /// </summary>
     public static string? FlagSlotWarning(CutsceneData data, string name)
     {
@@ -130,10 +131,19 @@ internal static class CutsceneFiles
             .Count(other => other != instance && (other.LayoutID > instance.LayoutID || other.LayoutID == instance.LayoutID && other.ID > instance.ID) && HasFlag(other));
         return later == 0
             ? null
-            : $"{name} plays once through {instance.Alias}'s persistent flag: {chunk.Alias}'s {later} flagged instances made after it get the next slot each, games saved before keep their flags in the old slots";
+            : $"{name} plays once through {instance.Alias}'s persistent flag: {chunk.Alias}'s {later} instances made after it keeping a flag in the saved store get the next slot each, games saved before keep their flags in the old slots";
 
-        static bool HasFlag(IAsset each) => each.GetData<AssetData.Instance.ObjectInstanceData>().StateFlags.HasFlag(Twinsanity.TwinsanityInterchange.Enumerations.Enums.InstanceState.PersistentFlag);
+        static bool HasFlag(IAsset each) => each.GetData<AssetData.Instance.ObjectInstanceData>().StateFlags.HasFlag(PlaysOnceFlags);
     }
+
+    /// <summary>
+    /// The queuing instance's state bits Plays once gives it: a persistent flag (bit 6, which gets the instance a slot) kept in the chunk's
+    /// saved store (bit 7). The template's IsLoadZoneStateSet reads the saved store only with bit 7 (the decomp's conditionchecks.cpp), the
+    /// cutscene's natural end always writes it (cutsceneplayer.cpp): with bit 6 alone the cutscene played every time. 323 of the 472
+    /// flagged instances of the retail levels have both
+    /// </summary>
+    public const Twinsanity.TwinsanityInterchange.Enumerations.Enums.InstanceState PlaysOnceFlags =
+        Twinsanity.TwinsanityInterchange.Enumerations.Enums.InstanceState.PersistentFlag | Twinsanity.TwinsanityInterchange.Enumerations.Enums.InstanceState.FlagInChunkStore;
 
     /// <summary>
     /// Writes the version's cutscenes into the build folder and takes the parts nothing writes out of it
@@ -173,6 +183,11 @@ internal static class CutsceneFiles
                         if (FlagSlotWarning(data, cutscene.Name) is { } shifted)
                         {
                             Log.WriteLine(shifted, Log.LogType.Warning);
+                        }
+
+                        if (CutsceneTemplate.TimeoutWarning(cutscene, data) is { } cancelled)
+                        {
+                            Log.WriteLine(cancelled, Log.LogType.Warning);
                         }
                     }
 

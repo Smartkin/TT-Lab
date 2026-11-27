@@ -104,14 +104,19 @@ internal static class CutsceneEdits
     }
 
     /// <summary>
+    /// What an actor's slot is while the cutscene has no queuing object: none, the object gets the actors' models when it's given
+    /// </summary>
+    public const int NoSlot = -1;
+
+    /// <summary>
     /// The model slot of the queuing object the OGI plays through: one it has the OGI in (an empty slot 0 aside, the cutscene's own), else a
-    /// new one at the end, put in through the queuing object's node so it's a step with the actor
+    /// new one at the end, put in through the queuing object's node so it's a step with the actor; <see cref="NoSlot"/> without a queuing object
     /// </summary>
     public static int SlotFor(PropertyNode? queuingData, LabURI ogi)
     {
         if (queuingData == null || queuingData.GetValue() is not GameObjectData gameObject)
         {
-            return 0;
+            return NoSlot;
         }
 
         for (var slot = 0; slot < gameObject.ModelSlots.Count; slot++)

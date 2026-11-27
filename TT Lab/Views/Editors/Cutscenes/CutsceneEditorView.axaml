@@ -100,6 +100,8 @@
                 </Border>
                 <TextBlock DockPanel.Dock="Bottom" Text="{Binding Refusal, StringFormat='The build refuses it: {0}'}" Foreground="#FFE08080" TextWrapping="Wrap" Margin="6,2"
                            IsVisible="{Binding Refusal, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding Warning}" Foreground="#FFE0C060" TextWrapping="Wrap" Margin="6,2"
+                           IsVisible="{Binding Warning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                 <controls:CutsceneTimeline x:Name="Timeline" Editor="{Binding}" Lanes="{Binding Lanes}" Frame="{Binding Frame}" Length="{Binding Length}"
                                            PixelsPerFrame="{Binding PixelsPerFrame}" FirstFrame="{Binding FirstFrame}" Selection="{Binding Selection}"
                                            Waveform="{Binding Music.Waveform}" MinHeight="120"/>

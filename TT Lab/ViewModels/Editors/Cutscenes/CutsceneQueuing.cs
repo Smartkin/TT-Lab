@@ -115,13 +115,13 @@ internal static class CutsceneQueuing
     public static IAsset? TemplateOf(Cutscene cutscene, CutsceneData data)
     {
         var assets = AssetManager.Get();
-        var name = BehaviourName(cutscene);
+        var name = CutsceneTemplate.BehaviourName(cutscene);
         if (assets.GetRelatedAssetsOf<BehaviourGraph>(cutscene.Package).FirstOrDefault(graph => graph.Package == cutscene.Package && graph.Name == name) is { } made)
         {
             return made;
         }
 
-        var script = CutsceneTemplate.Script(name, ScriptName(cutscene), Math.Max(data.Frames, 1));
+        var script = CutsceneTemplate.Script(name, CutsceneTemplate.ScriptName(cutscene), Math.Max(data.Frames, 1));
         return AssetFactory.CreateAsset(typeof(BehaviourGraph), FolderOf(cutscene), name, string.Empty, TwinIdGeneratorServiceProvider.GetGenerator(typeof(BehaviourGraph)), asset =>
         {
             asset.SetData(new BehaviourGraphData(asset) { Graph = script, Blueprint = BehaviourGraphData.LayoutOf(script, TT_Lab.Project.Project.GetActionDefinitionsFile(asset)) });
@@ -129,21 +129,10 @@ internal static class CutsceneQueuing
         });
     }
 
-    // What the template behaviour is named, an identifier of the cutscene's name
-    internal static string BehaviourName(Cutscene cutscene) => $"COM_CTS_{Identifier(cutscene.Name)}";
-
-    // How a script names the cutscene: its name when that's an identifier, else its URI
-    private static string ScriptName(Cutscene cutscene) => Identifier(cutscene.Name) == cutscene.Name ? cutscene.Name : $"\"{cutscene.URI}\"";
-
-    private static string Identifier(string name)
-    {
-        var clean = new string(name.Select(character => char.IsAsciiLetterOrDigit(character) || character == '_' ? character : '_').ToArray());
-        return clean.Length > 0 && char.IsAsciiDigit(clean[0]) ? $"_{clean}" : clean;
-    }
-
     /// <summary>
-    /// Places the queuing object's instance in the preview chunk at the viewport's cursor (and the trigger starting it there), one step of the
-    /// chunk's document, saved with it; the cutscene shown at it, the object running the template
+    /// Places the queuing object's instance in the preview chunk at the viewport's cursor (and the trigger starting it there, both in the
+    /// trigger's layout: a trigger only finds instances of its own), one step of the chunk's scene the user saves like any edit (its tab
+    /// opened when it has none); the cutscene shown at it, the object running the template
     /// </summary>
     public static async Task PlaceInstanceAsync(CutsceneEditorViewModel editor)
     {
@@ -190,7 +179,9 @@ internal static class CutsceneQueuing
         var at = editor.Viewport?.CursorPosition ?? vec3.Zero;
         var gameObject = assets.GetAsset(data.QueuingObject);
         var messageId = FreeMessageId(gameObject.GetData<GameObjectData>());
-        var instance = MakeInstance(chunk, typeof(ObjectInstance), $"{gameObject.Name}_INSTANCE", ViewportViewModel.DefaultLayoutFor(typeof(ObjectInstance), chunk), asset =>
+        // The trigger refers to the instance among its own layout's instances: the build can't find one of another layout
+        var layout = ViewportViewModel.DefaultLayoutFor(byTrigger ? typeof(Trigger) : typeof(ObjectInstance), chunk);
+        var instance = MakeInstance(chunk, typeof(ObjectInstance), $"{gameObject.Name}_INSTANCE", layout, asset =>
         {
             var status = AssetDataFactory.CreateObjectInstanceData(asset);
             var instanceData = asset.GetData<ObjectInstanceData>();
@@ -199,7 +190,7 @@ internal static class CutsceneQueuing
             instanceData.Position = new Vector3(at.x, at.y, at.z);
             if (data.PlaysOnce)
             {
-                instanceData.StateFlags |= Enums.InstanceState.PersistentFlag;
+                instanceData.StateFlags |= CutsceneFiles.PlaysOnceFlags;
             }
 
             if (!byTrigger)
@@ -217,7 +208,7 @@ internal static class CutsceneQueuing
         IAsset? trigger = null;
         if (byTrigger)
         {
-            trigger = MakeInstance(chunk, typeof(Trigger), $"{gameObject.Name}_TRIGGER", ViewportViewModel.DefaultLayoutFor(typeof(Trigger), chunk), asset =>
+            trigger = MakeInstance(chunk, typeof(Trigger), $"{gameObject.Name}_TRIGGER", layout, asset =>
             {
                 var status = AssetDataFactory.CreateTriggerData(asset);
                 var triggerData = asset.GetData<TriggerData>();
@@ -244,21 +235,19 @@ internal static class CutsceneQueuing
         }
 
         editor.Document.History.CloseStep();
-        if (data.PlaysOnce)
-        {
-            WarnFlagSlots(instance, chunk);
-        }
-
+        WarnFlagSlots(editor.Cutscene, data);
         editor.Viewport?.RebuildScene(editor.SceneRebuilt);
     }
 
     /// <summary>
-    /// What giving an instance a persistent flag does to the chunk's other flags
+    /// What giving the queuing instance a persistent flag (Plays once) does to the chunk's other flags, nothing when it shifts none
     /// </summary>
-    public static void WarnFlagSlots(IAsset instance, LevelChunk chunk)
+    public static void WarnFlagSlots(Cutscene cutscene, CutsceneData data)
     {
-        Log.WriteLine($"{instance.Alias} has a persistent flag now (Plays once): the game hands {chunk.Alias}'s flag slots out in the order it makes the instances, so the " +
-                      "flagged instances made after it get the next slot each. Games saved before keep their flags in the old slots", Log.LogType.Warning);
+        if (CutsceneFiles.FlagSlotWarning(data, cutscene.Name) is { } shifted)
+        {
+            Log.WriteLine(shifted, Log.LogType.Warning);
+        }
     }
 
     private static void SetLink(CutsceneEditorViewModel editor, string name, LabURI uri, string description)
@@ -309,9 +298,17 @@ internal static class CutsceneQueuing
         }, (Enums.Layouts)layout);
     }
 
-    // Into the chunk's resources as one step of its document (its tab's, else one of no tab the next tab takes over), then the chunk saved
+    // Into the chunk's resources as one step of its scene's document, which the user saves (or undoes) like any edit of it: the scene's tab
+    // opened first when there's none, nothing unsaved stays in a document no tab shows. It saved the chunk, with the scene's other unsaved
+    // edits, before the placement's step had ended (it ends once the scene has made the instances' objects): the tab was dirty right after,
+    // and undoing the placement looked like the saved chunk while its file had the instances
     private static async Task PlaceInChunkAsync(LevelChunk chunk, IAsset[] instances, string description)
     {
+        if (!LinkedDocuments.IsInTab(chunk))
+        {
+            await CutsceneDialogues.OpenChunk(chunk);
+        }
+
         var place = await LinkedDocuments.ForAsync(chunk);
         var document = place.Document;
         var resources = place.Asset.FindChild($".{nameof(LevelChunk.ChunkResources)}");
@@ -338,7 +335,5 @@ internal static class CutsceneQueuing
 
             document.History.CloseStep();
         }
-
-        document.Save();
     }
 }
