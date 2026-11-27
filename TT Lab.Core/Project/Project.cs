@@ -1867,7 +1867,9 @@ public partial class Project : IProject
 
     /// <summary>
     /// Puts the Xbox version's game together in <paramref name="stagingFolder"/> of the disc's files and the build's
-    /// (<paramref name="filesFolder"/>, laid out like the disc) in place of theirs, and makes its disc image. The disc's folder isn't written
+    /// (<paramref name="filesFolder"/>, laid out like the disc) in place of theirs, the disc's default.xbe with the recorded cutscenes' fixes
+    /// when the build has cutscenes (<see cref="Tools.Xbox.XboxCutscenePatch.ForImage"/>), and makes its disc image. The disc's folder isn't
+    /// written
     /// </summary>
     internal void WriteXboxImage(string discFolder, string filesFolder, string stagingFolder, string imagePath, CancellationToken ct = default)
     {
@@ -1879,6 +1881,12 @@ public partial class Project : IProject
             ? System.IO.Directory.EnumerateFiles(filesFolder, "*", System.IO.SearchOption.AllDirectories)
                 .Select(file => (Path: OnDisc(discFolder, System.IO.Path.GetRelativePath(filesFolder, file)), File: file)).ToList()
             : [];
+        // A build with recorded cutscenes plays them with the retail executable's fixes
+        if (Tools.Xbox.XboxCutscenePatch.ForImage(discFolder, filesFolder, stagingFolder) is { } executable)
+        {
+            built.Add((OnDisc(discFolder, executable.DiscPath), executable.File));
+        }
+
         var staged = DiscStaging.Sync(discFolder, stagingFolder, built.Select(file => file.Path).ToList(), ct);
         var replaced = 0;
         foreach (var (path, file) in built)

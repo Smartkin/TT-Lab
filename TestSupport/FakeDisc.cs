@@ -31,7 +31,8 @@ public sealed class FakeDisc : IDisposable
     /// <param name="release">The release the disc is, one of <see cref="DiscRelease.Known"/>'s IDs, null for files of no release TT Lab knows
     /// (an empty SYSTEM.CNF or default.xbe)</param>
     /// <param name="seed">Makes the PS2 executable's other bytes another file of the same release</param>
-    /// <param name="executable">The PS2 executable in place of the made-up one (it has to have the release's CRC)</param>
+    /// <param name="executable">The executable in place of the made-up one (a PS2 one has to have the release's CRC, an Xbox one its
+    /// certificate)</param>
     public FakeDisc(GamePlatform platform, string? release, int seed = 1, byte[]? executable = null)
     {
         Platform = platform;
@@ -122,7 +123,7 @@ public sealed class FakeDisc : IDisposable
         return Add(path, chunk);
     }
 
-    private void WriteRelease(int seed, byte[]? ps2Executable)
+    private void WriteRelease(int seed, byte[]? given)
     {
         byte[] executable;
         if (Platform == GamePlatform.Xbox)
@@ -135,7 +136,7 @@ public sealed class FakeDisc : IDisposable
                 DiscRelease.XboxNtsc => (7u, 1u),
                 _ => throw new ArgumentException($"{Release} isn't an Xbox release", "release")
             };
-            executable = Release == null ? [] : TinyIso.Xbe(XbeCertificate.TwinsanityTitleId, regions, version);
+            executable = given ?? (Release == null ? [] : TinyIso.Xbe(XbeCertificate.TwinsanityTitleId, regions, version));
         }
         else
         {
@@ -147,7 +148,7 @@ public sealed class FakeDisc : IDisposable
             }
 
             Executable = release.Executable;
-            executable = ps2Executable ?? TinyIso.BalancedExecutable(release.Crc, seed: seed);
+            executable = given ?? TinyIso.BalancedExecutable(release.Crc, seed: seed);
         }
 
         File.WriteAllBytes(Path.Combine(Folder, Executable), executable);
