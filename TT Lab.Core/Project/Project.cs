@@ -792,7 +792,8 @@ public partial class Project : IProject
             return;
         }
 
-        UnpackAssets(GamePlatform.Xbox, GetXboxDiscFiles(DiscContentPathXbox), GlobalPackageXbox, XboxPackage, gate);
+        // The cutscenes are loose in a folder of their own, which the PS2 version's archive has like any other
+        UnpackAssets(GamePlatform.Xbox, [..GetXboxDiscFiles(DiscContentPathXbox), ..CutsceneResolver.LooseParts(DiscContentPathXbox)], GlobalPackageXbox, XboxPackage, gate);
     }
 
     /// <summary>
@@ -869,6 +870,12 @@ public partial class Project : IProject
 
         Log.WriteLine("Reading chunks...");
         var chunks = new ChunkReader(platform, files.Where(file => IsChunkPath(file.Path, resourceExtension, sceneryExtension)).ToList(), gate);
+        // Read through the gate when they're needed, never held
+        var cutscenes = new CutsceneResolver(gate);
+        foreach (var part in files.Where(file => CutsceneResolver.IsPart(file.Path, out _, out _)))
+        {
+            cutscenes.AddPart(part.Path, part.Read);
+        }
 
         var gameObjectResolver = new GameObjectResolver(scripts);
         var behaviourResolver = new BehaviourResolver(scripts);
@@ -1010,6 +1017,10 @@ public partial class Project : IProject
             }
 
             ResolverManager.PerformResolve(isDefault ? globalPackage : platformPackage, pathLow[..^4], chunk, assetResolver!);
+            if (isRm)
+            {
+                cutscenes.AddScripts(pathLow[..^4], chunk, gameObjectResolver, isDefault);
+            }
 
             // For default, we just gonna dump everything instantly because it can't cross-reference resources
             if (isDefault)
@@ -1033,7 +1044,12 @@ public partial class Project : IProject
         behaviourSequenceResolver.FinalizeResolve();
         behaviourResolver.FinalizeResolve();
         gameObjectResolver.FinalizeResolve();
-        
+        // In the scripts' scope before they're decompiled: they name the cutscenes they queue
+        foreach (var cutscene in cutscenes.MakeAssets(globalPackage, platformPackage))
+        {
+            assets.Add(cutscene.URI, cutscene);
+        }
+
         AssetManager.AddAllAssets(assets);
         
         ResolverManager.Stop();
@@ -1817,7 +1833,8 @@ public partial class Project : IProject
     /// <summary>
     /// Makes the PS2 version's disc image of the disc's files with the archive of the build's files (<paramref name="archivesFolder"/>,
     /// Crash6/Crash.BH and BD in the disc's case) and the replacements (a path on the disc to the file put there) in their place, put
-    /// together in <paramref name="stagingFolder"/>. The disc's folder isn't written
+    /// together in <paramref name="stagingFolder"/>, the disc's executable with the recorded cutscenes' fixes when the build has cutscenes
+    /// and nothing replaces it (<see cref="Tools.Pcsx2.CutscenePatch.ForImage"/>). The disc's folder isn't written
     /// </summary>
     internal void WritePs2Image(string discFolder, string archivesFolder, string stagingFolder, string imagePath, IReadOnlyDictionary<string, string>? replacements = null,
         CancellationToken ct = default)
@@ -1830,7 +1847,9 @@ public partial class Project : IProject
         var phaseTimer = Stopwatch.StartNew();
         var header = OnDisc(discFolder, "Crash6/Crash.BH");
         var data = OnDisc(discFolder, "Crash6/Crash.BD");
-        var replaced = (replacements ?? new Dictionary<string, string>()).Select(replacement => (Path: OnDisc(discFolder, replacement.Key), File: replacement.Value)).ToList();
+        // A build with recorded cutscenes plays them with the retail executable's fixes, unless an engine's executable takes its place
+        replacements = Tools.Pcsx2.CutscenePatch.ForImage(discFolder, archivesFolder, stagingFolder, replacements);
+        var replaced = replacements.Select(replacement => (Path: OnDisc(discFolder, replacement.Key), File: replacement.Value)).ToList();
         // Before the archive and the image, which take their time
         var missing = replaced.FirstOrDefault(replacement => !System.IO.File.Exists(replacement.File));
         if (missing.File != null)

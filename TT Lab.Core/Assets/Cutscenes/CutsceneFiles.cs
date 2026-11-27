@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using TT_Lab.AssetData.Cutscenes;
 using TT_Lab.Assets.Factory;
+using TT_Lab.Discs;
 using TT_Lab.Project;
 using TT_Lab.Project.Build;
 using Twinsanity.TwinsanityInterchange.Common.Cutscenes;
@@ -36,8 +37,20 @@ internal static class CutsceneFiles
     }
 
     /// <summary>
+    /// Why the version's builds refuse every cutscene, none when they take them: the PS2 version of a project of NTSC 1.00, whose game stops
+    /// when a cutscene's camera plays
+    /// </summary>
+    public static string? WhyNoCutscenes(TT_Lab.Project.Project project, GamePlatform platform)
+    {
+        return platform == GamePlatform.PS2 && project.ReleaseOf(GamePlatform.PS2)?.Id == DiscRelease.Ps2Ntsc100
+            ? "the project's PS2 version is NTSC 1.00, which stops when a cutscene's camera plays (the unmodified game too): cutscenes need PAL 1.01 or NTSC 2.00"
+            : null;
+    }
+
+    /// <summary>
     /// Why a build of its version never writes the cutscene, none when it does: its package is off or the project's package doesn't depend on
-    /// it, so a script queuing it would ask the game for a file it hasn't got
+    /// it, so a script queuing it would ask the game for a file it hasn't got, or the version's builds take no cutscenes
+    /// (<see cref="WhyNoCutscenes"/>)
     /// </summary>
     public static string? WhyNotBuilt(TT_Lab.Project.Project project, Cutscene cutscene)
     {
@@ -46,6 +59,11 @@ internal static class CutsceneFiles
         if (home == null)
         {
             return $"{cutscene.InvariantName} is of no package, no build writes it";
+        }
+
+        if (WhyNoCutscenes(project, project.VersionOf(cutscene)) is { } why)
+        {
+            return $"{cutscene.InvariantName} can't be built: {why}";
         }
 
         if (project.BuiltPackages(project.VersionOf(cutscene)).Any(package => package.URI == home))
@@ -88,12 +106,17 @@ internal static class CutsceneFiles
     /// <summary>
     /// Writes the version's cutscenes into the build folder and takes the parts nothing writes out of it
     /// </summary>
-    /// <exception cref="BuildException">A cutscene the game can't play, or past the numbers a version has, naming it</exception>
+    /// <exception cref="BuildException">A cutscene the game can't play, or past the numbers a version has, or of a version whose builds
+    /// take none (<see cref="WhyNoCutscenes"/>), naming it</exception>
     public static void Write(TT_Lab.Project.Project project, GamePlatform platform, ITwinItemFactory factory, BuildCache cache, String filesPath, CancellationToken ct = default)
     {
         var folder = Path.Combine(filesPath, TwinCutscene.Folder);
         var written = new HashSet<String>(StringComparer.OrdinalIgnoreCase);
         var cutscenes = Built(project, platform);
+        if (cutscenes.Count > 0 && WhyNoCutscenes(project, platform) is { } why)
+        {
+            throw new BuildException(cutscenes[0].Cutscene.Name, new InvalidOperationException(why));
+        }
         var assets = project.AssetManager;
         foreach (var (cutscene, number) in cutscenes)
         {
@@ -112,7 +135,9 @@ internal static class CutsceneFiles
                 try
                 {
                     var data = assets.GetAsset(cutscene.URI).GetData<CutsceneData>();
-                    var outputs = OutputsOf(folder, data, given);
+                    // Worked out once a build: the data's hash reads the OGIs its actors are
+                    var kept = CutsceneBaker.KeptParts(data, given);
+                    var outputs = OutputsOf(folder, data, kept, given);
                     factory.Run?.Wrote(outputs);
                     written.UnionWith(outputs);
                     if (outputs.Count > 0 && cache.IsUpToDate(key, outputs))
@@ -122,7 +147,7 @@ internal static class CutsceneFiles
                     }
 
                     Log.WriteLine($"Writing cutscene {cutscene.Name} as number {given}...");
-                    var parts = CutsceneBaker.PartFiles(data, given);
+                    var parts = kept ?? CutsceneBaker.Bake(data, given).Select(part => part.ToBytes()).ToList();
                     Directory.CreateDirectory(folder);
                     for (var part = 0; part < parts.Count; part++)
                     {
@@ -141,15 +166,16 @@ internal static class CutsceneFiles
         RemoveStaleParts(folder, written);
     }
 
-    // The parts' files of the cutscene of the number, its length's count of them; none for a length the game can't have, which baking refuses
-    private static List<String> OutputsOf(String folder, CutsceneData data, Int32 number)
+    // The parts' files of the cutscene of the number, its length's count of them (an unedited unpacked one's the disc's); none for a length
+    // the game can't have, which baking refuses
+    private static List<String> OutputsOf(String folder, CutsceneData data, IReadOnlyList<Byte[]>? kept, Int32 number)
     {
-        if (data.Frames is < 1 or > CutsceneData.MostFrames || data.WrittenFrames > CutsceneData.MostFrames)
+        if (kept == null && (data.Frames is < 1 or > CutsceneData.MostFrames || data.WrittenFrames > CutsceneData.MostFrames))
         {
             return [];
         }
 
-        var parts = TwinCutscene.PartFramesOf(data.WrittenFrames).Count;
+        var parts = kept?.Count ?? TwinCutscene.PartFramesOf(data.WrittenFrames).Count;
         return Enumerable.Range(0, parts).Select(part => Path.GetFullPath(Path.Combine(folder, TwinCutscene.FileName(number, part)))).ToList();
     }
 

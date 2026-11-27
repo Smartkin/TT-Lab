@@ -31,13 +31,14 @@ public sealed class FakeDisc : IDisposable
     /// <param name="release">The release the disc is, one of <see cref="DiscRelease.Known"/>'s IDs, null for files of no release TT Lab knows
     /// (an empty SYSTEM.CNF or default.xbe)</param>
     /// <param name="seed">Makes the PS2 executable's other bytes another file of the same release</param>
-    public FakeDisc(GamePlatform platform, string? release, int seed = 1)
+    /// <param name="executable">The PS2 executable in place of the made-up one (it has to have the release's CRC)</param>
+    public FakeDisc(GamePlatform platform, string? release, int seed = 1, byte[]? executable = null)
     {
         Platform = platform;
         Release = release;
         Folder = Path.Combine(Path.GetTempPath(), "TT Lab Tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Folder);
-        WriteRelease(seed);
+        WriteRelease(seed, executable);
         if (platform == GamePlatform.PS2)
         {
             WriteArchive();
@@ -121,7 +122,7 @@ public sealed class FakeDisc : IDisposable
         return Add(path, chunk);
     }
 
-    private void WriteRelease(int seed)
+    private void WriteRelease(int seed, byte[]? ps2Executable)
     {
         byte[] executable;
         if (Platform == GamePlatform.Xbox)
@@ -146,7 +147,7 @@ public sealed class FakeDisc : IDisposable
             }
 
             Executable = release.Executable;
-            executable = TinyIso.BalancedExecutable(release.Crc, seed: seed);
+            executable = ps2Executable ?? TinyIso.BalancedExecutable(release.Crc, seed: seed);
         }
 
         File.WriteAllBytes(Path.Combine(Folder, Executable), executable);

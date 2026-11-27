@@ -2,13 +2,22 @@
   "Format": 1,
   "Decomp": {
     "Repository": "Smartkin/twinsanity-reversed",
-    "Commit": "497a36c8e11fd4d62fddb2c12714a9f2d908e7d8",
-    "TreeSha256": "25b3c6eb0fdac4d3fe0f54907e99776da0a865dca315d490547d705a109764d9",
+    "Commit": "29c302845d67996f755d0f17486c683ae0a25292",
+    "TreeSha256": "fceb8a090853c2773e6bb1f83624f4341d8e3a4711a5fa74627d122b9c14273a",
     "ContractVersion": 1,
     "Files": 404,
-    "Bytes": 8231579
+    "Bytes": 8246598
   },
-  "KnownCommits": [],
+  "KnownCommits": [
+    {
+      "Repository": "Smartkin/twinsanity-reversed",
+      "Commit": "497a36c8e11fd4d62fddb2c12714a9f2d908e7d8",
+      "TreeSha256": "25b3c6eb0fdac4d3fe0f54907e99776da0a865dca315d490547d705a109764d9",
+      "ContractVersion": 1,
+      "Files": 404,
+      "Bytes": 8231579
+    }
+  ],
   "Toolchain": {
     "Version": "v2.0.0",
     "DiskBytes": 750000000,
