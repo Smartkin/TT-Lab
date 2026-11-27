@@ -236,7 +236,8 @@ namespace TT_Lab.Project
                 writer.ImportAndWrite();
                 writer.FinishVersion();
                 writer.RemoveInternalAssets();
-                MergeVariants(project);
+                var merged = MergeVariants(project);
+                writer.WriteUnpackedCutscenes(merged);
             }
 
             cancel.ThrowIfCancellationRequested();
@@ -319,11 +320,13 @@ namespace TT_Lab.Project
 
         // The variants of assets that only differ in values become the chunks' overrides of the first chunk's asset. Only the files of the
         // packages the unpack has get rewritten: unpacking the game's packages alone leaves a project's own as they are
-        private static void MergeVariants(Project project)
+        private static IReadOnlyDictionary<LabURI, LabURI> MergeVariants(Project project)
         {
             var start = DateTime.Now;
-            var merged = new VariantMerger(project.AssetManager, Path.Combine(project.ProjectPath, "assets")).Merge();
+            var merger = new VariantMerger(project.AssetManager, Path.Combine(project.ProjectPath, "assets"));
+            var merged = merger.Merge();
             Log.WriteLine($"Merged {merged} variants into their assets as chunks' overrides in {DateTime.Now - start}");
+            return merger.Merged;
         }
 
         // Opens the project of the folder in the background, the open one closed first: false when the folder has no project to open

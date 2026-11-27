@@ -49,7 +49,9 @@ public sealed class FakeRelease : IDisposable
     /// <param name="levels">The levels under levels/earth, of a scenery of one triangle of collision each</param>
     /// <param name="fill">Puts the game's items into a chunk's resource file before it goes on the disc, by the level's name ("Default" for the
     /// default chunk)</param>
-    public static FakeRelease Make(GamePlatform platform, string[] levels, Action<string, ITwinSection>? fill = null)
+    /// <param name="prepare">Makes assets of the test project before it's built (its levels by their names), whose files go on the disc</param>
+    public static FakeRelease Make(GamePlatform platform, string[] levels, Action<string, ITwinSection>? fill = null,
+        Action<TestProject, TestChunks, IReadOnlyDictionary<string, LevelChunk>>? prepare = null)
     {
         var disc = new FakeDisc(platform);
         try
@@ -57,9 +59,10 @@ public sealed class FakeRelease : IDisposable
             using (var project = new TestProject())
             {
                 var chunks = new TestChunks(project, platform);
-                var (defaultChunk, _) = chunks.Make(levels);
+                var (defaultChunk, made) = chunks.Make(levels);
                 UseDefaultParticles(project, chunks.Global, defaultChunk);
                 UseDefaultSurfaces(project, defaultChunk);
+                prepare?.Invoke(project, chunks, made);
                 var files = project.Project.BuildFiles(platform, CancellationToken.None);
                 // The startup's files first, like the game's archive: the chunk an item is first found in has its asset
                 foreach (var file in Directory.EnumerateFiles(files, "*", SearchOption.AllDirectories)

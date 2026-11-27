@@ -130,9 +130,13 @@ internal sealed class CutsceneData : AbstractAssetData
         Kept = null;
     }
 
-    // Unpacking makes cutscenes of the disc's parts itself
+    // A cutscene of the disc's parts, once its version's other assets are written and merged (CreationWriter.WriteUnpackedCutscenes)
     public override void Import(LabURI package, String? variant, Int32? layoutId)
     {
+        if (Owner is Assets.Cutscenes.Cutscene { Unpacked: { } unpacked } cutscene)
+        {
+            CutsceneUnpacking.Fill(this, cutscene, unpacked);
+        }
     }
 
     // The game's files of a cutscene are its parts, which the build writes (CutsceneBuild)

@@ -6,7 +6,9 @@ using System.Linq;
 using System.Threading.Tasks;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Chunks;
+using TT_Lab.AssetData.Cutscenes;
 using TT_Lab.Assets.Code;
+using TT_Lab.Assets.Cutscenes;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Util;
@@ -70,7 +72,8 @@ internal sealed class CreationWriter(AssetManager assetManager, MemoryGate gate)
             }
         }
 
-        var assets = assetManager.GetAssets().Where(asset => !asset.IsInternal && asset is not Package && !IsWritten(asset)).ToList();
+        // Unpacked cutscenes are made of what the version's other assets become, once they're written and merged (WriteUnpackedCutscenes)
+        var assets = assetManager.GetAssets().Where(asset => !asset.IsInternal && asset is not Package && asset is not Cutscene { Unpacked: not null } && !IsWritten(asset)).ToList();
         // Writes wait at the gate while there's no room: unbounded, the pool took them for starved and added a thread every half a second,
         // and a creation stalled for good with 1,424 of them waiting
         Parallel.ForEach(assets, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, asset =>
@@ -106,6 +109,32 @@ internal sealed class CreationWriter(AssetManager assetManager, MemoryGate gate)
         }
 
         Log.WriteLine($"Imported and wrote {defaults.Count + assets.Count} assets in {DateTime.Now - start}");
+    }
+
+    /// <summary>
+    /// The cutscenes the version's disc has, once its other assets are written and its variants merged: each is made of the OGIs and the
+    /// queuing object those became (<see cref="CutsceneUnpacking"/>), read from their files the way a build reads them, its data's own scope
+    /// letting go of them, and written
+    /// </summary>
+    /// <param name="merged">The variants the merge took the place of, with the assets they became</param>
+    public void WriteUnpackedCutscenes(IReadOnlyDictionary<LabURI, LabURI> merged)
+    {
+        var cutscenes = assetManager.GetAllAssetsOf<Cutscene>().Where(cutscene => cutscene.Unpacked != null && !IsWritten(cutscene))
+            .OrderBy(cutscene => cutscene.URI.ToString(), StringComparer.Ordinal).ToList();
+        foreach (var cutscene in cutscenes)
+        {
+            Log.WriteLine($"Unpacking cutscene {cutscene.KeptNumber}...");
+            cutscene.Unpacked!.Redirect(merged);
+            using (new AssetDataScope())
+            {
+                Import(cutscene);
+            }
+
+            // Written whatever it got: the scripts name it
+            cutscene.Unpacked = null;
+            cutscene.Serialize(SerializationFlags.SaveData | SerializationFlags.FixReferences);
+            _written.TryAdd(cutscene, 0);
+        }
     }
 
     /// <summary>
