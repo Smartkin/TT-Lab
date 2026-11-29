@@ -68,7 +68,7 @@ public sealed class ChunkPanelsTests : IDisposable
     public async Task TheInspectorsHeaderGoesBackAlongFollowedLinks()
     {
         var scenes = new ScenesEditorsViewModel();
-        var inspector = new ChunkInspectorViewModel(scenes);
+        var inspector = new ChunkInspectorViewModel(scenes, new ResourcesEditorsViewModel());
         var inspectorView = new ChunkInspectorView { DataContext = inspector };
         var window = new Window { Content = inspectorView, Width = 500, Height = 600 };
         window.Show();
@@ -123,7 +123,7 @@ public sealed class ChunkPanelsTests : IDisposable
     {
         var scenes = new ScenesEditorsViewModel();
         var resources = new ChunkResourcesViewModel(scenes);
-        var inspector = new ChunkInspectorViewModel(scenes);
+        var inspector = new ChunkInspectorViewModel(scenes, new ResourcesEditorsViewModel());
         var view = new ChunkResourcesView { DataContext = resources };
         var inspectorView = new ChunkInspectorView { DataContext = inspector };
         var window = new Window { Content = new StackPanel { Children = { view, inspectorView } }, Width = 400, Height = 600 };

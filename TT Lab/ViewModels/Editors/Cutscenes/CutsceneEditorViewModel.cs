@@ -25,7 +25,8 @@ using TT_Lab.ViewModels.Editors.PropertyGraph;
 namespace TT_Lab.ViewModels.Editors.Cutscenes;
 
 /// <summary>
-/// A cutscene's editor: the timeline under its viewport, the playhead and its playback at 25 frames a second, and what the viewport shows
+/// A cutscene's editor: its settings next to its viewport in its tab, the timeline in the Cutscene Timeline panel (what's selected on it
+/// inspected in the Inspector panel), the playhead and its playback at 25 frames a second, and what the viewport shows
 /// of the frame there, which is what the build writes (the cutscene baked again in the background whenever it changes, played the way the
 /// game plays it). Every edit goes through the document's nodes, a drag being one step of its history
 /// </summary>
@@ -143,7 +144,6 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
         RebuildLanes();
         Music.Refresh();
         Bake();
-        document.OpenInspector(document.PropertyGraph.Root);
     }
 
     public DocumentViewModel Document { get; }
@@ -410,11 +410,6 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
         Preview?.Highlight(selected?.UserData is Rendering.Objects.CutsceneCameraVisual);
         if (selected == null)
         {
-            if (Document.Inspector == null)
-            {
-                Document.OpenInspector(Document.PropertyGraph.Root);
-            }
-
             return;
         }
 

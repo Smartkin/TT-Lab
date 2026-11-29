@@ -35,7 +35,7 @@ internal abstract partial class TabbedEditorViewModel : Document
 
     [Reactive] private GridLength _viewportWidth = new(0);
 
-    // A cutscene's tab is its editor: the inspector of the selection, the viewport and the timeline under it
+    // A cutscene's tab is its editor: the cutscene's settings and the viewport, the Cutscene Timeline panel has its timeline
     [Reactive(SetModifier = AccessModifier.Private)]
     private Editors.Cutscenes.CutsceneEditorViewModel? _cutsceneEditor;
 

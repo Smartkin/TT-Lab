@@ -25,11 +25,12 @@ internal sealed class TestShell : IDisposable
         Log = new LogViewModel(aggregator, manager);
         Tree = new ProjectTreeViewModel(tree, aggregator, Scenes, Resources);
         ChunkResources = new ChunkResourcesViewModel(Scenes);
-        var inspector = new ChunkInspectorViewModel(Scenes);
+        Inspector = new ChunkInspectorViewModel(Scenes, Resources);
         var history = new HistoryViewModel(Scenes, Resources);
         var prefabs = new PrefabsViewModel(Scenes, aggregator, new PrefabPictures());
-        var panels = new Panels([Scenes, Resources, Log, Tree, ChunkResources, inspector, history, prefabs, .. otherPanels ?? []]);
-        Factory = new DockFactory(new DockSerializer(panels), Scenes, Resources, Log, Tree, ChunkResources, inspector, history, prefabs);
+        CutsceneTimeline = new CutsceneTimelineViewModel(Resources);
+        var panels = new Panels([Scenes, Resources, Log, Tree, ChunkResources, Inspector, history, prefabs, CutsceneTimeline, .. otherPanels ?? []]);
+        Factory = new DockFactory(new DockSerializer(panels), Scenes, Resources, Log, Tree, ChunkResources, Inspector, history, prefabs, CutsceneTimeline);
         Shell = new ShellViewModel(null!, Log, new EditorsViewModel(Scenes, Resources, manager), Tree, ChunkResources, Factory, aggregator, manager);
     }
 
@@ -42,6 +43,10 @@ internal sealed class TestShell : IDisposable
     public ProjectTreeViewModel Tree { get; }
 
     public ChunkResourcesViewModel ChunkResources { get; }
+
+    public ChunkInspectorViewModel Inspector { get; }
+
+    public CutsceneTimelineViewModel CutsceneTimeline { get; }
 
     public DockFactory Factory { get; }
 

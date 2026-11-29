@@ -4,108 +4,27 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:cutscenes="clr-namespace:TT_Lab.ViewModels.Editors.Cutscenes"
              xmlns:controls="clr-namespace:TT_Lab.Controls"
-             xmlns:code="clr-namespace:TT_Lab.AssetData.Code;assembly=TT Lab.Core"
              x:DataType="cutscenes:CutsceneEditorViewModel"
-             mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="700"
+             mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="500"
              x:Class="TT_Lab.Views.Editors.Cutscenes.CutsceneEditorView" x:ClassModifier="internal">
-    <UserControl.Styles>
-        <Style Selector="Button.tool">
-            <Setter Property="Padding" Value="6,2"/>
-            <Setter Property="Margin" Value="1,0"/>
-            <Setter Property="MinHeight" Value="24"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-        <Style Selector="ToggleButton.tool">
-            <Setter Property="Padding" Value="6,2"/>
-            <Setter Property="Margin" Value="1,0"/>
-            <Setter Property="MinHeight" Value="24"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-        <Style Selector="Border.separator">
-            <Setter Property="Width" Value="1"/>
-            <Setter Property="Margin" Value="4,3"/>
-            <Setter Property="Background" Value="#FF4A4A52"/>
-        </Style>
-    </UserControl.Styles>
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="2*" MinWidth="220"/>
             <ColumnDefinition Width="5"/>
             <ColumnDefinition Width="5*"/>
         </Grid.ColumnDefinitions>
-        <!-- What's selected: on the timeline or in the viewport, the cutscene itself without a selection -->
+        <!-- The cutscene's own settings: what's selected on the timeline (the Cutscene Timeline panel) or in the viewport is inspected in
+             the Inspector panel -->
         <controls:DocumentScrollViewer Grid.Column="0">
-            <ContentControl x:Name="Inspector" Content="{Binding Document.Inspector}"/>
+            <ContentControl x:Name="Settings" Content="{Binding Document.Root}"/>
         </controls:DocumentScrollViewer>
         <GridSplitter Grid.Column="1" ShowsPreview="True"/>
-        <Grid Grid.Column="2">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="3*" MinHeight="150"/>
-                <RowDefinition Height="5"/>
-                <RowDefinition Height="2*" MinHeight="180"/>
-            </Grid.RowDefinitions>
-            <ContentControl Grid.Row="0" Content="{Binding Viewport}"/>
-            <GridSplitter Grid.Row="1" ResizeDirection="Rows" ShowsPreview="True"/>
-            <DockPanel Grid.Row="2">
-                <Border DockPanel.Dock="Top" Background="#FF26262A" BorderBrush="#FF3F3F46" BorderThickness="0,1,0,1" Padding="4,2">
-                    <WrapPanel Orientation="Horizontal">
-                        <Button x:Name="PlayButton" Classes="tool" Command="{Binding PlayCommand}" ToolTip.Tip="Play or pause at 25 frames a second (Space in the timeline)">
-                            <PathIcon Data="M7,4 L20,12 L7,20 Z" Width="12" Height="12"/>
-                        </Button>
-                        <Button Classes="tool" Command="{Binding StopCommand}" ToolTip.Tip="Stop, back at the start">
-                            <PathIcon Data="M6,6 L18,6 L18,18 L6,18 Z" Width="12" Height="12"/>
-                        </Button>
-                        <ToggleButton Classes="tool" IsChecked="{Binding Loops}" Content="Loop" ToolTip.Tip="Play the cutscene again from the start at its end"/>
-                        <TextBlock Text="{Binding FrameText}" VerticalAlignment="Center" Margin="6,0" MinWidth="130"/>
-                        <Border Classes="separator"/>
-                        <Button Classes="tool" Content="+ Actor" Command="{Binding AddActorCommand}"
-                                ToolTip.Tip="Add an actor of a game model (OGI): the queuing object gets the model in a model slot in the same step"/>
-                        <ComboBox x:Name="ClipAnimation" MinWidth="140" MaxWidth="220" VerticalAlignment="Center" ItemsSource="{Binding ClipChoices}" SelectedItem="{Binding ClipAnimation}"
-                                  PlaceholderText="Animation" ToolTip.Tip="The animation of the selected actor's model a new clip plays">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate x:DataType="code:AnimationData">
-                                    <TextBlock Text="{Binding Name}"/>
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <Button Classes="tool" Content="+ Clip" Command="{Binding AddClipCommand}"
-                                ToolTip.Tip="Add a clip of the animation picked at the playhead on the selected actor's lanes"/>
-                        <Button Classes="tool" Content="+ Shot" Command="{Binding AddShotCommand}"
-                                ToolTip.Tip="Cut to a new shot at the playhead, keyed where the camera is there"/>
-                        <Button Classes="tool" Content="Key" Command="{Binding AddKeyCommand}"
-                                ToolTip.Tip="Key the selected lane at the playhead with its values there (K in the timeline, or double click the lane)"/>
-                        <Button Classes="tool" Content="Constant" Command="{Binding ConstantCommand}" ToolTip.Tip="The selected key keeps its value up to the next key"/>
-                        <Button Classes="tool" Content="Linear" Command="{Binding LinearCommand}" ToolTip.Tip="The selected key goes straight to the next key's value"/>
-                        <Button Classes="tool" Content="Smooth" Command="{Binding SmoothCommand}" ToolTip.Tip="The selected key eases along a curve through the keys"/>
-                        <Button Classes="tool" Content="Delete" Command="{Binding DeleteCommand}" ToolTip.Tip="Delete the selected key, clip, shot or actor (Delete in the timeline)"/>
-                        <Border Classes="separator"/>
-                        <ToggleButton x:Name="LookThrough" Classes="tool" IsChecked="{Binding LooksThroughCamera}" Content="Look through" ToolTip.Tip="{Binding LookThroughHint}"/>
-                        <Button Classes="tool" Content="Key from view" Command="{Binding KeyFromViewCommand}"
-                                ToolTip.Tip="Key the shot playing at the playhead where the viewport's camera is (fly there first, not looking through)"/>
-                        <Button Classes="tool" Content="Queuing instance..." Command="{Binding PlaceQueuingInstanceCommand}"
-                                ToolTip.Tip="Place the queuing object's instance (and a trigger starting it) in the preview chunk at the viewport's cursor, with a behaviour playing the cutscene"/>
-                        <Border Classes="separator"/>
-                        <TextBlock Text="Music" VerticalAlignment="Center" Margin="4,0"/>
-                        <ComboBox x:Name="MusicTrack" MinWidth="170" MaxWidth="260" VerticalAlignment="Center" ItemsSource="{Binding Music.Choices}" SelectedItem="{Binding Music.Picked}"
-                                  ToolTip.Tip="The track of the version's music bank the cutscene plays from its start, by its number and name">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding}"/>
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <ComboBox MinWidth="90" VerticalAlignment="Center" Margin="4,0,0,0" ItemsSource="{Binding Music.Languages}" SelectedItem="{Binding Music.Language}"
-                                  IsVisible="{Binding Music.HasLanguages}" ToolTip.Tip="The language a track of the voice banks plays in"/>
-                    </WrapPanel>
-                </Border>
-                <TextBlock DockPanel.Dock="Bottom" Text="{Binding Refusal, StringFormat='The build refuses it: {0}'}" Foreground="#FFE08080" TextWrapping="Wrap" Margin="6,2"
-                           IsVisible="{Binding Refusal, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                <TextBlock DockPanel.Dock="Bottom" Text="{Binding Warning}" Foreground="#FFE0C060" TextWrapping="Wrap" Margin="6,2"
-                           IsVisible="{Binding Warning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                <controls:CutsceneTimeline x:Name="Timeline" Editor="{Binding}" Lanes="{Binding Lanes}" Frame="{Binding Frame}" Length="{Binding Length}"
-                                           PixelsPerFrame="{Binding PixelsPerFrame}" FirstFrame="{Binding FirstFrame}" Selection="{Binding Selection}"
-                                           Waveform="{Binding Music.Waveform}" MinHeight="120"/>
-            </DockPanel>
-        </Grid>
+        <DockPanel Grid.Column="2">
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding Refusal, StringFormat='The build refuses it: {0}'}" Foreground="#FFE08080" TextWrapping="Wrap" Margin="6,2"
+                       IsVisible="{Binding Refusal, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding Warning}" Foreground="#FFE0C060" TextWrapping="Wrap" Margin="6,2"
+                       IsVisible="{Binding Warning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <ContentControl Content="{Binding Viewport}"/>
+        </DockPanel>
     </Grid>
 </UserControl>

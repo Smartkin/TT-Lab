@@ -137,11 +137,12 @@ public sealed class DockLayoutTests : IDisposable
         var log = new LogViewModel(aggregator, projectManager);
         var projectTree = new ProjectTreeViewModel(_tree, aggregator, scenes, resources);
         var chunkResources = new ChunkResourcesViewModel(scenes);
-        var chunkInspector = new ChunkInspectorViewModel(scenes);
+        var chunkInspector = new ChunkInspectorViewModel(scenes, resources);
         var history = new HistoryViewModel(scenes, resources);
         var prefabs = new PrefabsViewModel(scenes, aggregator, new TT_Lab.Project.Prefabs.PrefabPictures());
-        var panels = new Panels([scenes, resources, log, projectTree, chunkResources, chunkInspector, history, prefabs]);
-        return new DockFactory(new DockSerializer(panels), scenes, resources, log, projectTree, chunkResources, chunkInspector, history, prefabs);
+        var cutsceneTimeline = new CutsceneTimelineViewModel(resources);
+        var panels = new Panels([scenes, resources, log, projectTree, chunkResources, chunkInspector, history, prefabs, cutsceneTimeline]);
+        return new DockFactory(new DockSerializer(panels), scenes, resources, log, projectTree, chunkResources, chunkInspector, history, prefabs, cutsceneTimeline);
     }
 
     private static async Task<List<string>> ShowAndCollectBindingErrors(DockFactory factory, IRootDock layout, params Func<Window, Task>[] steps)

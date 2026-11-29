@@ -16,5 +16,7 @@ internal sealed class PanelCommands : ICommandSet
         DockPanels.Register<LogViewModel>(new DockPanelInfo("Logger", "Log", DockArea.Bottom) { Order = 160 });
         DockPanels.Register<HistoryViewModel>(new DockPanelInfo("History", "History", DockArea.Side) { Order = 170 });
         DockPanels.Register<PrefabsViewModel>(new DockPanelInfo("Prefabs", "Prefabs", DockArea.Bottom) { Order = 180 });
+        // Docks in a pane of its own under the documents (DockFactory), a cutscene opened shows it
+        DockPanels.Register<CutsceneTimelineViewModel>(new DockPanelInfo("CutsceneTimeline", "Cutscene Timeline", DockArea.Bottom) { Order = 190 });
     }
 }

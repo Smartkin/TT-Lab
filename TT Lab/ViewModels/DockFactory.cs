@@ -18,8 +18,11 @@ internal class DockFactory : DockFactoryBase
     private const string DocumentsPaneId = "DocumentsPane";
     private const string LogPaneId = "LogPane";
     private const string ProjectTreePaneId = "ProjectTreePane";
+    private const string CutsceneTimelinePaneId = "CutsceneTimelinePane";
     private const double LogPaneProportion = 0.15;
     private const double ProjectTreePaneProportion = 0.2;
+    // The documents' share the timeline takes under them, its lanes need the height the log's pane doesn't have
+    private const double CutsceneTimelinePaneProportion = 0.35;
     private static readonly HashSet<string> AllowedLayoutAssemblies = ["Dock.Model", "Dock.Model.ReactiveUI"];
 
     private readonly IDockSerializer _serializer;
@@ -31,13 +34,14 @@ internal class DockFactory : DockFactoryBase
     private readonly ChunkInspectorViewModel _chunkInspector;
     private readonly HistoryViewModel _history;
     private readonly PrefabsViewModel _prefabs;
-    // TT Lab's own panels, the ones of the default layout: the others are the service locator's singletons (DockPanels)
+    // TT Lab's own panels, made with the shell: the ones of the default layout and the cutscene timeline, which a cutscene opened shows.
+    // The others are the service locator's singletons (DockPanels)
     private readonly IReadOnlyList<IDockable> _ownPanels;
     private bool _isClosingWindow;
 
     public DockFactory(IDockSerializer serializer, ScenesEditorsViewModel scenes, ResourcesEditorsViewModel resources,
         LogViewModel log, ProjectTreeViewModel projectTree, ChunkResourcesViewModel chunkResources, ChunkInspectorViewModel chunkInspector,
-        HistoryViewModel history, PrefabsViewModel prefabs)
+        HistoryViewModel history, PrefabsViewModel prefabs, CutsceneTimelineViewModel cutsceneTimeline)
     {
         _serializer = serializer;
         _scenes = scenes;
@@ -48,7 +52,7 @@ internal class DockFactory : DockFactoryBase
         _chunkInspector = chunkInspector;
         _history = history;
         _prefabs = prefabs;
-        _ownPanels = [scenes, resources, log, projectTree, chunkResources, chunkInspector, history, prefabs];
+        _ownPanels = [scenes, resources, log, projectTree, chunkResources, chunkInspector, history, prefabs, cutsceneTimeline];
 
         HideDocumentsOnClose = true;
         // Switching the shell's tab to Scenes or Resources uses that viewer's active editor, which its own tabs don't tell
@@ -241,8 +245,9 @@ internal class DockFactory : DockFactoryBase
 
     private static bool IsPanel(IDockable dockable) => DockPanels.IsPanel(dockable.GetType());
 
-    // The pane of the panel's default area, the documents' for what isn't a registered panel
-    private static string DefaultDockOf(IDockable panel) => DockPanels.Of(panel.GetType())?.Info.DefaultArea switch
+    // The pane of the panel's default area, the documents' for what isn't a registered panel. The timeline gets a pane of its own under the
+    // documents
+    private static string DefaultDockOf(IDockable panel) => panel is CutsceneTimelineViewModel ? CutsceneTimelinePaneId : DockPanels.Of(panel.GetType())?.Info.DefaultArea switch
     {
         DockArea.Bottom => LogPaneId,
         DockArea.Side => ProjectTreePaneId,
@@ -377,6 +382,7 @@ internal class DockFactory : DockFactoryBase
         {
             LogPaneId => (FindDockInLayout(DocumentsPaneId), DockOperation.Bottom, LogPaneProportion),
             ProjectTreePaneId => (FindDockInLayout(DocumentsAreaPaneId) ?? FindDockInLayout(DocumentsPaneId), DockOperation.Right, ProjectTreePaneProportion),
+            CutsceneTimelinePaneId => (FindDockInLayout(DocumentsPaneId), DockOperation.Bottom, CutsceneTimelinePaneProportion),
             _ => (null, DockOperation.Fill, double.NaN)
         };
         if (anchor == null)

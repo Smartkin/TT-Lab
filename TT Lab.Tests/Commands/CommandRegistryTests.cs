@@ -500,7 +500,7 @@ public sealed class CommandRegistryTests : IDisposable
             Type[] ownPanels =
             [
                 typeof(ProjectTreeViewModel), typeof(ChunkResourcesViewModel), typeof(ChunkInspectorViewModel), typeof(ScenesEditorsViewModel),
-                typeof(ResourcesEditorsViewModel), typeof(LogViewModel), typeof(HistoryViewModel), typeof(PrefabsViewModel),
+                typeof(ResourcesEditorsViewModel), typeof(LogViewModel), typeof(HistoryViewModel), typeof(PrefabsViewModel), typeof(CutsceneTimelineViewModel),
             ];
             Assert.All(ownPanels, panel => Assert.True(DockPanels.IsPanel(panel)));
             Assert.All(DockPanels.All, panel => Assert.Equal(ServiceLifetime.Singleton, LifetimeOf(panel.PanelType)));

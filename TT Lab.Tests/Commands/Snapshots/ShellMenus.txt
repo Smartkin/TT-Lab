@@ -47,6 +47,7 @@ Window
   Log
   History
   Prefabs
+  Cutscene Timeline
   Usages
   ---
   Reopen Closed Editor name=ReopenClosedEditorItem gesture=Ctrl+Shift+T hotkey=Ctrl+Shift+T disabled
@@ -106,6 +107,7 @@ Window
   Log
   History
   Prefabs
+  Cutscene Timeline
   Usages
   ---
   Reopen Closed Editor name=ReopenClosedEditorItem gesture=Ctrl+Shift+T hotkey=Ctrl+Shift+T disabled

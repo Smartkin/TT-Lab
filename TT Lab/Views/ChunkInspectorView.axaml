@@ -59,7 +59,7 @@
             </DockPanel>
         </Border>
         <Grid>
-            <TextBlock Text="Select something in a chunk's scene or open one of its resources to inspect it" TextWrapping="Wrap" Margin="10" Opacity="0.7"
+            <TextBlock Text="Select something in a chunk's scene or a cutscene's timeline, or open one of a chunk's resources, to inspect it" TextWrapping="Wrap" Margin="10" Opacity="0.7"
                        IsVisible="{Binding Inspected, Converter={x:Static ObjectConverters.IsNull}}"/>
             <!-- The document's own scroll viewer and inspector view, kept while its tab is open -->
             <Decorator x:Name="InspectorHost" IsVisible="{Binding Inspected, Converter={x:Static ObjectConverters.IsNotNull}}"/>

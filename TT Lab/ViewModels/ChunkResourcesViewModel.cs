@@ -37,13 +37,22 @@ internal partial class ChunkResourcesViewModel : Document
     // queued from the loading thread and the panel ended up on the tab's old state
     internal static IObservable<DocumentViewModel?> FollowActiveEditor(EditorsViewerViewModel editors)
     {
+        return FollowActiveTab(editors).Select(tab => tab?.Document).DistinctUntilChanged();
+    }
+
+    /// <summary>
+    /// The viewer's active tab once its document is loaded, told again when it loads another one (a hot reload)
+    /// </summary>
+    internal static IObservable<TabbedEditorViewModel?> FollowActiveTab(EditorsViewerViewModel editors)
+    {
         return editors.WhenAnyValue(x => x.ActiveEditor)
             .Select(editor => editor == null
-                ? Observable.Return<DocumentViewModel?>(null)
+                ? Observable.Return<(TabbedEditorViewModel?, DocumentViewModel?)>((null, null))
                 : editor.WhenAnyValue(x => x.IsLoaded, x => x.Document)
                     .ObserveOn(RxSchedulers.MainThreadScheduler)
-                    .Select(_ => editor.IsLoaded ? editor.Document : null))
+                    .Select(_ => editor.IsLoaded && editor.Document != null ? ((TabbedEditorViewModel?)editor, editor.Document) : (null, null)))
             .Switch()
-            .DistinctUntilChanged();
+            .DistinctUntilChanged()
+            .Select(loaded => loaded.Item1);
     }
 }
