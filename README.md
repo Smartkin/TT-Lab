@@ -35,6 +35,12 @@ A disc is unpacked first, into the ModManager's folder if it hasn't been yet: a 
 
 Mods for the port are installed with TT Lab ModManager: with Install into set to PC port it puts them together over the folder the game was converted into and writes `Mods.zip` there, which the port loads over the package.
 
+# Documentation
+
+The documentation for contributors is in [docs/](docs/README.md): how the code is organised and how each part of it works,
+from the game's file formats to the editor, the renderer, building and the Blender add-on, with a reference of what the
+game does with its data.
+
 # Building
 
 TT Lab runs on Windows and Linux, on a graphics driver with OpenGL 4.6. You need:
