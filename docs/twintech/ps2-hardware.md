@@ -103,7 +103,8 @@ running it through `VIFInterpreter.InterpretCode(...).GetGifMem()`:
   into a GS memory image, `readTexPSMT8` reads the indexes back out of it, and the palette (16×16 entries at
   `ClutBufferBasePointer`) is read the same way. The palette's entries are in the GS's CSM1 order, where 8 entry runs are swapped
   in every 32; `ReadPaletteTexture` puts them in order.
-- Alpha on the GS goes from 0 to 128 (128 is opaque); `Color.ScaleAlphaUp` turns it into 0 to 255.
+- The GS takes 128 as 1 in colors and alpha alike; `Color.ScaleAlphaUp` doubles all four channels, so the decoded picture is
+  twice what the GS gets (`ScaleAlphaDown` halves them back when building).
 - Mips are at the base pointers and buffer widths the header gives (`MipLevelsTBP`, `MipLevelsTBW`), `DecodeLevels` reads each.
 
 Building a texture (`PS2AnyTexture.FromBitmap`) does it in reverse with the layouts of `TextureDescriptionHelper.json`; the
@@ -117,7 +118,7 @@ header and its sizes are described in
 |---|---|---|
 | Vertexes per batch | `TwinVIFCompiler.MaxBatchVertexes` = 38 | The most a batch holds; the game's own models never go over it. TT Lab's stripifier cuts batches at it. |
 | Bytes per packet | `TwinVIFCompiler.MaxPacketBytes` = 65535 × 16 | The DMA tag's `QWC` is 16 bits. `TwinVifPacket.Writer.Finish` throws on a packet of more quad words. A bigger size would overflow into the tag's other fields: the game sends only part of the packet and hangs waiting for the rest. |
-| Rigid batch size | `RigidBatchBytes(vertexes, normals, emits)` = 56 (+4 +4) + (28 + 12 + 4) per vertex | What `CompileRigid` writes per batch. |
+| Rigid batch size | `RigidBatchBytes(vertexes, normals, emits)` = 56 + 28 per vertex, plus 4 + 12 per vertex with normals and 4 + 4 per vertex with emit colors | What `CompileRigid` writes per batch. |
 | Skin batch size | `SkinBatchBytes(vertexes)` = 124 + 36 per vertex | What `CompileSkin` writes per batch. |
 
 `PS2ItemFactory` spreads a part's batches over several sub models (rigid) or sub skins of the same material when the next batch

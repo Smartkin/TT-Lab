@@ -201,7 +201,7 @@ object when TT Lab builds (`InstanceTemplateData.Export`).
 | An instance's positions, paths | 255 | Counted in a byte. |
 | Extra properties past the type's share | 7 | `PropertyExtras` allocates 7 words, no check. |
 
-TT Lab's inspector stops adding at these limits (`[EditorParam(DocumentCollectionViewModel.MaxCount, n)]`) and the build refuses
+TT Lab's inspector stops adding at these limits (`[EditorParam(EditorParams.MaxCount, n)]`) and the build refuses
 longer lists (`AbstractAssetData.CheckCount`).
 
 ## Tests

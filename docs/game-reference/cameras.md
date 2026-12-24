@@ -68,9 +68,9 @@ Values are taken between the samples that have them; every retail spline's ends 
 samples get the passing word and new end samples the neutral key 0x7FFF80 (`SplineSampleWord.NeutralKey`).
 
 **Zones.** A box (`CameraBox`, `TargetBox`) is five vectors: the plane it lies in (its normal, across × along, and a leftover W,
-never read), its across and along axes, its corner and its sizes (X across, Y along). `CameraZone.BoxFractionsOf` and
-`BoxPointAtFractions` map points through them; `CameraBoxTransform`/`TargetBoxTransform` are the boxes as matrices (across × size
-X, a thin thickness, along × size Y) for the viewport.
+never read), its across and along axes, its corner and its sizes (X across, Y along). The game maps points through them
+(`CameraZone::At`'s `BoxFractionsOf` and `BoxPointAtFractions`); TwinTech's `CameraBoxTransform`/`TargetBoxTransform` are the
+boxes as matrices (across × size X, a thin thickness, along × size Y) for the viewport.
 
 **Boss cameras.** The target goes into the arena's space through `WorldToArena`; while its height is between 0 and `Orbit.X` the
 camera stands `Orbit.Y` from the arena's axis in the target's direction, at its height plus `Orbit.Z`, and goes back to the world

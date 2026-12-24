@@ -252,8 +252,8 @@ library BehaviourLibrary_5 {
 - `//` starts a comment to the end of the line.
 - Names are letters, digits and underscores, not starting with a digit.
 - A word spelled like a keyword is that keyword. Besides the obvious ones (`behaviour`, `state`, `if`, `execute`, `const`,
-  `starter`, `assigner`, `packet`, `settings`, `data`, `true`, `false`, `none`, `any`, the types `int`, `float`, `bool`, `sint`,
-  `tfloat`, `tint`, `tangle`, `action`, `condition`, `library`), the lexer also takes, in any case, words naming one of its token
+  `starter`, `assigner`, `packet`, `settings`, `data`, `true`, `false`, `none`, `any`, `action`, `condition`, `library`, and the
+  types `int`, `float`, `bool`, `sint`, `tfloat`, `tint`, `tangle`), the lexer also takes, in any case, words naming one of its token
   types (`String`, `Integer`, `Comment`, `Packet`, `STATE`...). Such a word can't be a name; the decompiler quotes names spelled
   like them (`AgentLabLexer.IsReservedKeyword`). `else`, `completion`, `window`, `weight`, `threshold` and `restart` are only
   keywords where they're expected.

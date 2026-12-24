@@ -199,7 +199,8 @@ of a TT Lab word when patched. TT Lab patches the executable only when a build h
   a few words of `StartReadCutscene`, `StopCutscene` and the reader's `Read` call it. The video controller's 0x1514 (a pointer nothing
   sets) keeps the word's bits 20-24, and a part's byte 0xD marks it being read. The cave's calls keep `$ra` out of their delay slots
   (a `jal`'s delay slot storing `$ra` saves the address the `jal` just set).
-- **Build**: `make_cutscene_patch.py --pal --ntsc200 <executables>` assembles and links it with ps2dev's binutils once per release
+- **Build**: `make_cutscene_patch.py --pal SLES_525.68 --ntsc200 SLUS_209.09 [--ps2dev /usr/local/ps2dev]` assembles and links it
+  with ps2dev's binutils once per release
   (NTSC 2.00's cutscene module is PAL's less 0x858, the cave less 0x790; every function called outside it is checked to be PAL's code)
   into `CutscenePatch.json` (embedded as `TT_Lab.Tools.Pcsx2.CutscenePatch.json`: per release its CRC and each word's address, retail
   value and patched value). The cave's last word balances the CRC (the XOR of the words) back to the retail one, so PCSX2's settings

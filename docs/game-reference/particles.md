@@ -53,7 +53,7 @@ start and velocity within the gravity space.
 
 | Value | Generator |
 |---|---|
-| 0, 1 `Box` | Within a box of `RandomStart`, along the emitter's up at `Velocity` plus a random `RandomEmit` per axis. |
+| 0 `Box`, 1 `Box2` | Within a box of `RandomStart`, along the emitter's up at `Velocity` plus a random `RandomEmit` per axis. |
 | 2 `Ranges` | Start and velocity random × scale + base per axis, unrotated (`StartRandomScale`, `StartBase`, `VelocityRandomScale`, `VelocityBase`). |
 | 3 `Line`, 4 `Reuse` | Leftovers. |
 | 5 `RangesRandomLife` | `Ranges` with the lifetime scaled by a random 1 to 2.43. |

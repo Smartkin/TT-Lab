@@ -106,8 +106,8 @@ where they're made, facing +Z (`ChunkLink.WallAt`). A link's loading without the
 A position is a point (`Vector4`). A path is the control points of a uniform cubic B-spline (`PointList`), a segment per point past
 the third, so the game needs at least 4 points (`PathData.MinPoints`). Next to them the game stores every segment's arc length from
 the path's start (`ArcLengths`), then 1 over the steps each segment takes (`InverseSteps`), written one array after the other
-(`TwinPathParameters`). A segment takes at least 5 steps and one more for every step length it's longer; each path has a step
-length of its own (0.03 to 4.5 units) that isn't stored anywhere else. TT Lab hides the parameters and works them out again when a
+(`TwinPathParameters`). A segment takes a step per step length of its arc, at least 5 (`PathParameters.GetSteps`); each path has a
+step length of its own (0.03 to 4.5 units) that isn't stored anywhere else. TT Lab hides the parameters and works them out again when a
 path's points change (`PathParameters`).
 
 An instance lists the positions and paths it uses (its waypoints' keys and paths, by their place). How the game finds them across

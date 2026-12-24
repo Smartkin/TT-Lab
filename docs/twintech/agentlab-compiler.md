@@ -155,7 +155,8 @@ text looks like:
 - Names: states `State_n`, packets `ControlPacket_n`; attributes in the order `[ControlPacket]`, `[UseObjectSlot]`,
   `[Interrupting]`; a body's values in the order threshold (only as an `else`'s or `completion`'s statement, and not 0.5), window
   (not 0), weight (not the threshold's default), restart (when set).
-- Floats (`Float`): a literal that lexes as a float and gives the same bits back (`TaggedValue.FloatLiteral`), else the bits.
+- Floats: a literal that lexes as a float and gives the same bits back (`TaggedValue.FloatLiteral`); a command's float argument
+  without one is written as its bits in hex, a body's value (`Float`) as its round-trip text.
 - References (`Reference`, `ReferenceValue`, `ChildReference`): bare when it lexes as an identifier and isn't reserved
   (`AgentLabLexer.IsReservedKeyword`), else quoted in the quote the text doesn't have (double first; a text with both is refused).
   A field holding what leaving it out compiles to is left out (whole words and condition parameters are always written), `none` and
@@ -273,7 +274,9 @@ The commands and conditions are the decompilation's. Never edit the generated fi
 1. [`AgentLabSync.py`](../../TwinTech/AgentLabSync.py) (`python AgentLabSync.py <decomp folder> [--baseline <git revision>]`,
    run in `TwinTech/`, needs clang, git and the decomp's `build/compile_commands.json`) writes both JSON files from the classes'
    record layouts. The names the definitions had become `OldNames`, their packed layouts `OldFields`, taken from the committed
-   definitions, so running it again on its own output changes nothing.
+   definitions, so running it again on its own output changes nothing. After changing how it reads the layouts, pass
+   `--baseline` the last TT Lab 1.x revision (the script's docstring names it), or this version's own changed layouts become old
+   fields.
 2. [`LabActionGenerator.py`](../../TwinTech/LabActionGenerator.py) (run in `TwinTech/`) writes the three `.lab` files from the JSON
    (the conditions from the PS2 JSON: both versions have the same).
 

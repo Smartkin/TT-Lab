@@ -53,7 +53,7 @@ as read (`ITwinTexture.Leftovers`, kept in `Texture.Leftovers`); textures made i
   draws every level with the one palette. A picture of 256 colors or fewer keeps its exact palette (a color's first occurrence
   decides its index) and its mips take every other index, so retail textures come back byte-identical.
 
-Alpha on the GS is 0 to 128 (128 opaque); TwinTech's colors are 0 to 255. TT Lab keeps textures as PNGs and resizes images to the
+The GS takes 128 as 1 in colors and alpha (128 opaque); TwinTech decodes every channel doubled, 0 to 255. TT Lab keeps textures as PNGs and resizes images to the
 game's sizes (powers of two of 16 to 256, `TextureData.ResizedForTheGame`). The game also reuses texture IDs for other pictures in
 other chunks; see [../core/ids.md](../core/ids.md).
 

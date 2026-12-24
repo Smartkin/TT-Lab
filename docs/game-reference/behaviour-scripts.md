@@ -33,7 +33,7 @@ object keeps a command pack of its own.
 
 ## Graphs, states and bodies
 
-A graph is its name, its states and the index of its start state. Each state and body has a header word:
+A graph is its name, its states and the index of its start state. Each state has a header halfword and each body a header word:
 
 | State bit | Meaning |
 |---|---|
