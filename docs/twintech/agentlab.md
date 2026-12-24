@@ -290,9 +290,6 @@ float and tagged takes what's written as the new type where it can.
   other words (see [agentlab-compiler.md](agentlab-compiler.md#the-xbox-commands)).
 - **Byte-exact decompiling.** Floats print so they lex back as floats with the same bits (`-0.0`, `2.0`). Bits no literal gives
   back (NaN, infinities, denormal leftovers, `int.MinValue`) print in hex or as `Raw(0x...)`. Don't hand-edit those into decimal.
-- **Slot names past 92.** `ITwinBehaviourState.ObjectBehaviourSlots` has no `Slot_93`, so from `Slot_94` on a name stands for the
-  slot one below its number (`Slot_94` is slot 93, `Slot_110` slot 109) and slot 110 has no name. Check the slot's index in the hover
-  hint when you use one of them.
 - **Warnings** (shown, not errors): an attribute in a place that doesn't take it, a second `[Priority]`, `[GraphPriority]` or
   `[StartFrom]` (the first counts), an earlier `[ControlPacket]` or `[UseObjectSlot]` of a state (the last counts), a child
   behaviour next to `[UseObjectSlot]`, a reference that compiles but may not be what's meant (a URI outside the scope, a number

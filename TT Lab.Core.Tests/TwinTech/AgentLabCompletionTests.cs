@@ -1,5 +1,6 @@
 using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.Syntax;
+using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 
 namespace TT_Lab.Tests.TwinTech;
 
@@ -203,6 +204,16 @@ public class AgentLabCompletionTests
         Assert.Contains("Slot_9", slots);
         Assert.Contains("OnGettingThrownAttacked", slots);
         Assert.DoesNotContain("OnUnknownCollision", slots);
+    }
+
+    // Slot_93 was missing, so every slot past it went by the number after its own
+    [Fact]
+    public void ASlotsNumberIsTheOneInItsName()
+    {
+        var numbered = Enum.GetValues<ITwinBehaviourState.ObjectBehaviourSlots>().Where(slot => slot.ToString().StartsWith("Slot_")).ToList();
+
+        Assert.All(numbered, slot => Assert.Equal($"Slot_{(int)slot}", slot.ToString()));
+        Assert.Equal(110, (int)numbered[^1]);
     }
 
     // execute and [StartFrom] name states, [ControlPacket] names packets: such a name leads to its declaration

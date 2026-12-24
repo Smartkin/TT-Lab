@@ -4690,18 +4690,18 @@ public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinB
 public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.OnSpawn = 0
 public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.OnTouch = 3
 public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.OnTrigger = 1
-public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_100 = 99
-public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_101 = 100
-public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_102 = 101
-public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_103 = 102
-public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_104 = 103
-public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_105 = 104
-public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_106 = 105
-public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_107 = 106
-public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_108 = 107
-public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_109 = 108
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_100 = 100
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_101 = 101
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_102 = 102
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_103 = 103
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_104 = 104
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_105 = 105
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_106 = 106
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_107 = 107
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_108 = 108
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_109 = 109
 public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_11 = 11
-public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_110 = 109
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_110 = 110
 public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_12 = 12
 public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_13 = 13
 public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_14 = 14
@@ -4784,12 +4784,13 @@ public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinB
 public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_90 = 90
 public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_91 = 91
 public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_92 = 92
-public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_94 = 93
-public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_95 = 94
-public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_96 = 95
-public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_97 = 96
-public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_98 = 97
-public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_99 = 98
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_93 = 93
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_94 = 94
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_95 = 95
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_96 = 96
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_97 = 97
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_98 = 98
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourState.ObjectBehaviourSlots.Slot_99 = 99
 public interface Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourStateBody : Twinsanity.TwinsanityInterchange.Interfaces.ITwinSerializable, Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinAgentLab
 public uint Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourStateBody.Bitfield { get; set; }
 public System.Collections.Generic.List<Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourCommand> Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab.ITwinBehaviourStateBody.Commands { get; set; }

@@ -180,6 +180,7 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab
             Slot_90,
             Slot_91,
             Slot_92,
+            Slot_93,
             Slot_94,
             Slot_95,
             Slot_96,
