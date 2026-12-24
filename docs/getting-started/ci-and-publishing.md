@@ -34,7 +34,7 @@ flowchart TD
 | `dotnet test "TT Lab.sln" -c Release --blame-hang-timeout 20m --blame-hang-dump-type mini` | Every test project, built in **Release**. A test running 20 minutes is dumped and stopped, its name and the dump go into the uploaded `TestResults`. Each project writes a TRX file of its own (`LogFilePrefix=results`): with one `LogFileName` for all of them, only the last project's results were kept. |
 | `--self-test-plugins` | The published TT Lab loads every assembly TT Lab.Core and TwinTech reference (`Util/ReferencedAssemblies`) and fails naming any it can't, then loads the sample plugin. This catches a package that publishing left out. |
 | ModManager's and converter's `--self-test` | The same checks for the two self-contained programs (the ModManager also loads the test plugin's and the sample's core parts). On Windows they're GUI programs, so the workflow pipes their output (`\| cat`) to read it. |
-| Template smoke test | Installs the `dotnet new` template into a hive of its own, makes a plugin from it, builds it offline against the packed SDK, and runs TT Lab's self-test on it. |
+| Template smoke test | Installs the `dotnet new` template into a hive of its own, makes a plugin from it, builds it offline against the packed SDK, and runs TT Lab's self-test on it. Offline it only has the package versions the runner restored for TT Lab: to try it on a computer whose NuGet cache has others too, set `NUGET_PACKAGES` to an empty folder for every step. |
 
 The artifacts are `TT-Lab-<rid>`, `TT-Lab-ModManager-<rid>`, `TT-Lab-Converter-<rid>` and `test-results-<rid>` from each
 runner. `TT-Lab-PluginSdk`, `TT-Lab-Templates` and `TT-Lab-Sample-Plugin` come from the Linux runner alone (TT Lab's

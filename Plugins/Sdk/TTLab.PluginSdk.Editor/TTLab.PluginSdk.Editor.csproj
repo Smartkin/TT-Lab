@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <!-- TTLab.PluginSdk.Editor, what a plugin's editor part builds against (`dotnet pack -c Release`, CI's TT-Lab-PluginSdk): TT Lab's reference
-         assembly with its documentation, TTLab.PluginSdk.Core, and TT Lab's Avalonia, ReactiveUI, Splat, Caliburn, Dock and dependency
-         injection packages at its versions without their runtime and native assets (TT Lab has them; Avalonia's build compiles the plugin's
+         assembly with its documentation, TTLab.PluginSdk.Core, and TT Lab's Avalonia, ReactiveUI, Splat, Caliburn, Dock, Xaml.Behaviors
+         and dependency injection packages at its versions without their runtime and native assets (TT Lab has them; Avalonia's build compiles the plugin's
          views); a project referencing it is an editor part (build/TTLab.PluginSdk.Editor.props) -->
     <Import Project="..\TtLab.Versions.props" />
 
@@ -20,7 +20,9 @@
     <Import Project="..\Packing.targets" />
 
     <Target Name="TtLabSdkContents">
-        <!-- TT Lab's packages of the families its editor's API is made of, at its versions, those it keeps to itself left out -->
+        <!-- TT Lab's packages of the families its editor's API is made of, at its versions, those it keeps to itself left out.
+             Xaml.Behaviors is Caliburn's, which asks for an older version than TT Lab's: a plugin got that one, and offline its restore
+             failed where only some of its packages were there (NU1605, CI's template smoke test) -->
         <MSBuild Projects="$(TtLabSourceRoot)TT Lab/TT Lab.csproj" Targets="CollectPackageReferences" Properties="Configuration=$(Configuration)">
             <Output TaskParameter="TargetOutputs" ItemName="_TtLabEditorPackage" />
         </MSBuild>
@@ -33,7 +35,7 @@
             <TtLabSdkFile Include="TTLab.PluginSdk.Editor.props" PackagePath="build" />
             <TtLabSdkDependency Include="TTLab.PluginSdk.Core" Version="[$(Version)]" />
             <TtLabSdkDependency Include="@(_TtLabEditorPackage)" Version="[%(_TtLabEditorPackage.Version)]" ExcludeAssets="Runtime,Native"
-                                Condition="'%(_TtLabEditorPackage.PrivateAssets)' != 'all' and $([System.Text.RegularExpressions.Regex]::IsMatch('%(_TtLabEditorPackage.Identity)', '^(Avalonia|ReactiveUI|Splat|Caliburn|Dock|Microsoft\.Extensions\.DependencyInjection)(\.|$)'))" />
+                                Condition="'%(_TtLabEditorPackage.PrivateAssets)' != 'all' and $([System.Text.RegularExpressions.Regex]::IsMatch('%(_TtLabEditorPackage.Identity)', '^(Avalonia|ReactiveUI|Splat|Caliburn|Dock|Xaml\.Behaviors|Microsoft\.Extensions\.DependencyInjection)(\.|$)'))" />
         </ItemGroup>
 
         <Error Condition="@(_TtLabReference->Count()) != 1" Text="TT Lab's build wasn't found among the project's references" />
