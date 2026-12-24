@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Headless;
 using ReactiveUI.Avalonia;
 using TT_Lab.ModManager.Tests;
+using TT_Lab.Tests.Support;
 
 [assembly: AvaloniaTestApplication(typeof(TestApp))]
 
@@ -11,5 +12,6 @@ namespace TT_Lab.ModManager.Tests;
 public static class TestApp
 {
     public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).WithInterFont().UseReactiveUI();
+        AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).WithInterFont().UseReactiveUI()
+            .WithoutLayoutsOfEndedTests();
 }

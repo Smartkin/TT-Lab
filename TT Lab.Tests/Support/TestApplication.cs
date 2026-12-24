@@ -50,7 +50,11 @@ public class TestApplication : Application
         // Only while the session runs what's left, its loop taken away
         if (!e.Dispatcher.SupportsRunLoops)
         {
-            _thrownAfterTest ??= e.Exception;
+            if (!EndedTests.IsLayoutWithoutFonts(e))
+            {
+                _thrownAfterTest ??= e.Exception;
+            }
+
             e.Handled = true;
         }
     }

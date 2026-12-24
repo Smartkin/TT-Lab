@@ -451,7 +451,8 @@ public sealed class LinkIndexTests : IDisposable
         Assert.Equal(crates.Skip(1).Select(crate => crate.URI.ToString()).Order(), (await LinksTo(model.URI)).Select(link => link.Holder).Order());
         Assert.Null(LinkIndexFile.Read(path, "other code", LinkExtractors.Fingerprint()));
 
-        // A file that doesn't read is made again
+        // A file that doesn't read is made again, once the index isn't writing it any more
+        await index.SaveAsync();
         index.Stop();
         File.WriteAllBytes(path, [0x1F, 0x8B, 0x08, 0x00, 0x42]);
         index = await ReadyIndex();

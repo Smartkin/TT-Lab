@@ -29,6 +29,8 @@
     <!-- The helpers the test projects share, of TT Lab.Core and TwinTech alone -->
     <ItemGroup>
         <Compile Include="..\TestSupport\**\*.cs" LinkBase="TestSupport" />
+        <!-- The UI tests' -->
+        <Compile Include="..\TT Lab.Tests\Support\EndedTests.cs" LinkBase="TestSupport" />
     </ItemGroup>
 
     <ItemGroup>
