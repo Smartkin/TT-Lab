@@ -54,7 +54,7 @@ sequenceDiagram
     S-->>B: material/picture changed, model_changed
     B->>S: write_model (sync)
     S->>D: data replaced whole, saved
-    S-->>B: written (revision)
+    S-->>B: ok (revision), or conflict, refused
 ```
 
 ## Connecting
@@ -166,7 +166,8 @@ While syncing:
   has ended;
 - is **refused** when a dry read of the file (`AssetDataScope.IsDryRead`) or `ModelUsers` refuses it;
 - is **no step** when the file is what TT Lab has already (`ReplaceData` returns false), and saves nothing;
-- otherwise is a step and is saved, together with what Blender made and changed.
+- otherwise is a step. When the document had no unsaved changes it's saved, with what Blender made that the model draws
+  (`SaveMadeDrawnBy`); a document with unsaved changes gets it as one more unsaved step and the file stays as it was.
 
 Every write the add-on makes carries `exported_by`, so reading it deletes the model's materials and pictures made in Blender that it
 doesn't draw any more ([../models/README.md](../models/README.md#what-blender-brings)), except one that a step of an open document's
@@ -290,7 +291,7 @@ file or of another system's file is the project's it's put in.
 
 ## Tests
 
-- TT Lab ([`TT Lab.Tests/Tools/`](../../TT%20Lab.Tests/Tools/)): `BlenderLinkTests` (a socket of the test's, `Support/TestBlender`, which
+- TT Lab ([`TT Lab.Tests/Tools/`](../../TT%20Lab.Tests/Tools/)): `BlenderLinkTests` (a socket of the test's, `TestBlender` in the same folder, which
   `BlenderEditingTests` links too), `BlenderEditingTests`, `BlenderOverrideTests`, `BlendFilesTests`, `BlenderAddonInstallerTests`,
   `BlenderInstallTests`, and `BlenderLinkEndToEndTests` (a real Blender through the add-on's `tests/blender_tt_lab_*.py` when `TTL_BLENDER`
   names one, skipped otherwise; Blender gets a HOME, `LOCALAPPDATA` and `BLENDER_USER_RESOURCES` of its own, because the add-on also looks

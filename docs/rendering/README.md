@@ -144,8 +144,8 @@ band, the loading text, toolbars) are Avalonia controls over the `Viewport` in `
 | Work | Thread | How |
 |---|---|---|
 | Any GL call, creating or deleting GL objects | The viewport's render thread | `RenderContext.QueueRenderAction(action)` |
-| Adding and removing scene graph children | Render thread | Queue it; `AddViewportObjects`/`RemoveViewportObjects` run there |
-| Transforms, colours, visibility of renderables | UI thread (or render thread) | Set them directly; they reach the render thread through `Renderable.QueueRenderTransform` |
+| Making viewport objects (providers' `GetViewportObjects`), adding and removing scene graph children | Render thread | Queue it; `InitScene`, rebuilds, `AddViewportObjects`/`RemoveViewportObjects` run there |
+| Transforms, colours, visibility of renderables | UI thread (or render thread) | Set them directly; transforms reach the render thread through `Renderable.QueueRenderTransform`, colour and visibility changes mark the mesh's batch (`Mesh.OnDrawnChanged`) |
 | Skin bones, blend skin weights | UI thread | Same queue, applied by `RenderContext.FlushRenderTransforms` after every frame and before pictures |
 | Anything touching Avalonia, view models, the document | UI thread | `Dispatcher.UIThread.Post` |
 | Reading a document's property graph | UI thread, or retried | See below |

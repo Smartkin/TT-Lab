@@ -214,8 +214,9 @@ was left.
   pick the level by the distance alone: LOD = log2(clip w) · 2^L + K (TEX1's L and K, which the game ORs in sign-extended, so a
   negative L sets every bit of K's field), and the nearest level is filtered bilinearly. Retail K is −69/16 with L 0: the largest level
   is sharp up to 28 units, the next from there, then a level every time the distance doubles.
-- The environment, metallic, particle, sky and UI types always draw the largest level. The metallic and UI types and the screen copies
-  clamp their coordinates; everything else repeats.
+- The sky, LitEnvironmentMap, the metallic, reflection surface, particle and decal types always draw the largest level (UnlitEnvironmentMap
+  and the UI's go through mips, `GsTextureFiltering.MinifiesThroughMips`). The metallic and UI types and the screen copies clamp their
+  coordinates; everything else repeats.
 
 ## Alpha test
 

@@ -119,7 +119,8 @@ A shader animation's six tracks are the shaders' `anim_*` values, keyframed on t
 `material_nodes.build` makes the material's node tree again on every change (`suspended` while loading), drawing what the decompilation
 draws. Per pass (shader):
 
-- the texture (sRGB pictures turned back into the display's values) times the vertex colours in the display's values, 0x80 being 1;
+- the texture (sRGB pictures turned back into the display's values) times the vertex colours in the display's values: the PNG is twice
+  what the GS gets, so 0x80 leaves the texture as the GS has it (the GS's 1);
 - lit types (2, 4, 12, 15, 16, `gs_material.LIT_TYPES`) lit by TT Lab's default lights (0.75 ambient plus 0.5 × the normal's up);
 - the environment maps' and the metallic type's lookups through the camera's axes, scaled by the game's 45° lens on 4:3 (`CLIP_SCALE`,
   the same as TT Lab's `EnvironmentMapping`). Blender shows models with the game's handedness, so the camera's x is used as it is;

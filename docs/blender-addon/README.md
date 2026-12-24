@@ -39,7 +39,7 @@ Blender and are unit tested with plain Python.
 | `tlm_blender.py` | | Models in Blender: import, export, the root's properties (`KIND_TYPES`, `export_problem`, `retarget_animations`) |
 | `tlm_scenery.py` | | Sceneries, collision, dynamic scenery and skydomes in Blender (`generate_collision`) |
 | `tlm_templates.py` | | The Add > Twin Tech templates |
-| `tlm_operators.py` | | Import, Export TLM, Import as a Copy, reimport, Edit from TT Lab, Use for a TT Lab model, Link to Another TT Lab Model, Generate Collision |
+| `tlm_operators.py` | | Import (and Import as a Copy), reimport, Export TLM, Edit from TT Lab, Use for a TT Lab model, Link to Another TT Lab Model, Generate Collision, the Add > Twin Tech operators, Add to TT Lab's Project, Open in TT Lab, the Twin Tech Model panel |
 | `checks.py`, `checks_ui.py` | | What refuses a model and what it's written without; the Twin Tech Checks panel and its fixes |
 | `pairing.py` (no bpy), `retarget.py` (no bpy), `retargeting.py`, `pairing_ui.py` | | Retargeting animations to another rig |
 | `animator.py`, `animation_bone_scaling_panels.py` | | Scale inheritance on model armatures; the per animation joint flags panel |
@@ -49,7 +49,7 @@ Blender and are unit tested with plain Python.
 | Module | no bpy | What it does |
 |---|---|---|
 | `gs_material.py` | yes | Material and shader settings as TT Lab keeps them, how the game draws them, `changes` |
-| `material_sync.py`, `link_state.py` | yes | What was sent of a material, offline and over the link |
+| `material_sync.py`, `link_state.py` | yes | What a material sent into model files TT Lab hasn't read yet; a material linked again taking Blender's changes over TT Lab's |
 | `material_settings.py` | | The `ttt_material` property group |
 | `material_nodes.py` | | The node tree drawing a material like the game |
 | `materials.py` | | Every material a part draws with is a Twin Tech one |
@@ -244,9 +244,8 @@ one model per material kind, emit colours on lit PS2 rigid parts ([materials.md]
 **Add > Twin Tech** (`tlm_templates.py`) makes new models laid out the way imports are, so they export the same way. Their geometry is
 written in the game's space and put into Blender's axes like an import:
 
-- an OGI: a root with an armature of joint 0, a box as its rigid body and the exit points' and hulls' holders;
-- a rigid body of joint 0 (the game gives a model of one joint and no exit points no animator and draws only its rigid models: exporting
-  it warns, so does TT Lab reading it);
+- an OGI: a root with an armature of joint 0, a box as the rigid body of joint 0 and the exit points' and hulls' holders (the game gives
+  a model of one joint and no exit points no animator and draws only its rigid models: exporting it warns, so does TT Lab reading it);
 - a skydome: a dome drawn by its vertex colours;
 - a model (a `Mesh`): a box with a checkered picture;
 - a scenery: the box new chunks get, a 20 unit ground in `Meshes`, an empty `LODs`, an ambient and a directional light, the ground as the

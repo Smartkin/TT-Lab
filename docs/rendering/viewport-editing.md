@@ -103,8 +103,10 @@ has a complete example.
 
 ### Adding a provider
 
-1. Derive `ViewportObjectProvider<TModel>` for the model class (it needs a public parameterless constructor) and return the
-   `ViewportObject`s of `GetViewportObjects(model, viewportContext, property)`. Find the nodes through `property.Find(...)`.
+1. Derive `ViewportObjectProvider<TModel>` for the model class (it needs a constructor without parameters, public or not) and return
+   the `ViewportObject`s of `GetViewportObjects(model, viewportContext, property)`. Find the nodes through `property.Find(...)`. It
+   runs on the render thread, as the scene is built and whenever the objects are made again: read the model and its nodes, change
+   nothing of the document.
 2. Pick a `Category`, set the transform nodes the gizmo may edit, and the dependencies and `Refresh` for anything else.
 3. Add the type and its provider to `ViewportCoverageTests.ShownTypes`: the tests check every shown type has a provider of its own and
    every provider of TT Lab's assembly is of a shown type.
@@ -179,7 +181,7 @@ preferences every viewport shares (`UiPreferences.ViewportSnapping`, `ViewportTr
 | L | Toggle the transform space (local or world) |
 | F | Frame the selection |
 | Delete, Ctrl+D, Ctrl+A | Delete, duplicate, select all, by the current edit mode |
-| Escape | Give up the drag, the rubber band or the triangle being drawn |
+| Escape | Give up the drag, the rubber band or the triangle being drawn; otherwise deselect (U too) |
 
 ## Cameras
 
@@ -199,7 +201,8 @@ the cursor first put where the click hit the collision:
 - a position, trigger, camera or AI position;
 - an AI path between the two selected AI positions (`CreateAiPath`, in the first one's layout), and reversing the selected AI paths
   (`ReverseAiPaths`, one step);
-- a chunk link (`CreateChunkLink`: to the first other chunk of the package until another is picked, its chunk matrix at the cursor, its
+- a chunk link (`CreateChunkLink`: to the first chunk its path may take, the chunk's own package's first, until another is picked, its
+  chunk matrix at the cursor, its
   object matrix the inverse, its load wall standing on it);
 - a particle emitter (`CreateParticleEmitter`, playing the first system the chunk can use);
 - a light of each kind (`CreateLight`), in scenery mode placeholders and collision (below).
@@ -259,8 +262,8 @@ step by step: they give the same triangles for small inputs, and only ties of th
 
 1. welds corners within `CollisionBuilder.DefaultWeld` (1e-3) into one vertex (the collision's own vertexes stay, new corners join
    them), drops flat triangles and skips ones the collision already has;
-2. leaves out parts (triangles joined by corners) lying on other parts or on the collision's own triangles within half the hull distance
-   and facing the same way (`DropCovered`: grass and water layers a little over the ground, a mesh made again);
+2. leaves out parts (triangles joined by corners) lying on other parts or on the collision's own triangles within max(tolerance, half
+   the hull distance) and facing the same way (`DropCovered`: grass and water layers a little over the ground, a mesh made again);
 3. makes a mesh whose convex hull (quickhull, `CollisionHulls.Build`) stays within the hull distance (`DefaultHullDistance`, 0.5) of it
    into that hull, else its parts' hulls that fit, nearby ones joined nearest first while the joined hull still fits (a raft's planks one
    box, a table's top and legs apart). Gaps narrower than about twice the hull distance get filled; Crash is 1.2 units wide, so passages

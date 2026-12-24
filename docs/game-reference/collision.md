@@ -79,7 +79,7 @@ Ten floats (`PhysicsParameters`):
 
 | Index | Meaning |
 |---|---|
-| Five of them | Each contact kind's volume scale, −1 leaving the volume as it is |
+| 0-4 (`SurfacePhysics`: impact, hard impact, scrape, step, land) | Each contact kind's volume scale, −1 leaving the volume as it is |
 | 5 (`GroundAcceleration`) | How fast a character's velocity gets to what it's steered at, in units/s²: 1000000 on most, 5 or 2 on slippery ground, 120 on liquids |
 | 6 (`Friction`) | Rigid bodies' grip, with their own friction: 1 on most, 0.05 on ice. Characters steer in the air by 10 + 40 times it |
 | 7 (`Restitution`) | What rigid bodies' bounce is multiplied by: 0.5 on soft ground, 0.1 on liquids |

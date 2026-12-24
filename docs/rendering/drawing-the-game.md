@@ -170,7 +170,8 @@ them, which shows through objects such as the nitro crate's broken pieces.
   LOD = log2(clip w) · 2^L + K (`GsTextureFiltering.Lod` reads L and K the way the game ORs them in), the nearest level filtered
   bilinearly, from as many levels as the PS2 build gives the texture (`PS2AnyTexture.LevelsOf`, down to 8 pixels). GL averages
   levels; this doesn't.
-- The environment, metallic, particle, sky and UI types draw the largest level.
+- The other types (the sky, LitEnvironmentMap, the metallic, reflection surface, particle and decal types) draw the largest level.
+  UnlitEnvironmentMap and the UI's go through mips.
 - The metallic and UI types and the screen copies clamp (`GsTextureFiltering.ClampsCoordinates`).
 
 ## Scrolls and shader animations
@@ -214,7 +215,7 @@ Checked by distant trees on the beach: (64, 56, 37) against the game's (64, 53, 
 A chunk's LODs (its scenery's and its links') are `LodVisual`s with a child per level. Before the batches gather their instances,
 `Renderer.PrepareInstances` has each choose its level on the render thread (`LodVisual.ChooseLevel`): the camera's squared distance to
 the middle of the box the LOD is culled by picks the first mesh up to the first switch distance and the next one past each switch
-(`LodVisual.LodMeshAt`, compared as the game's unsigned integer).
+(`LodVisual.LevelAt`, the game's `LodMeshAt`, compared as the game's unsigned integer).
 
 The game also draws nothing nearer than the nearest or farther than the farthest distance (-1 none). The viewport only does that
 while its toolbar's LOD culling button is on (`ViewportViewModel.CullsLods` → `RenderContext.CullsLods`, the
