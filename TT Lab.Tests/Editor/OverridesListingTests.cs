@@ -161,7 +161,7 @@ public sealed class OverridesListingTests : IDisposable
         Assert.Equal(["Shell"], folder.GetInternalChildren()!.Select(child => child.Alias));
 
         await _project.ReopenAsync();
-        _project.Manager.BuildProjectTree();
+        _project.Manager.BuildProjectTree(follows: false);
         var reopened = Assert.IsType<ListedAssetViewModel>(Row(ProjectRow, RetailPackages.GlobalPs2, "GameObject", "Shell"));
         Assert.Same(Project.AssetManager.GetAsset(shell.URI), reopened.Asset);
 

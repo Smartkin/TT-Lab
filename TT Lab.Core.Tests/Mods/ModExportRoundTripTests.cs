@@ -56,7 +56,7 @@ public sealed class ModExportRoundTripTests : IDisposable
         project.Project.RecordRelease(release.Record);
         project.Reopen();
         // The build finds the levels through the packages' folders, which opening a project makes
-        project.Manager.BuildProjectTree();
+        project.Manager.BuildProjectTree(follows: false);
         return project;
     }
 
@@ -101,7 +101,7 @@ public sealed class ModExportRoundTripTests : IDisposable
             Assert.True(plan.CanExport, string.Join("; ", plan.Errors));
             package = (await ModExporter.WriteAsync(plan, Path.Combine(_root, "moon.ttmod"))).Path;
             moon = plan.Renamer.Rename(texture.URI.ToString())!;
-            author.Manager.BuildProjectTree();
+            author.Manager.BuildProjectTree(follows: false);
             built = TestFolders.Files(author.Project.BuildFiles(GamePlatform.PS2, CancellationToken.None));
         }
 
@@ -153,7 +153,7 @@ public sealed class ModExportRoundTripTests : IDisposable
             added.Save();
             beach.Save();
             package = (await ExportAsync(author.Project, Info(Id, "Beach"), "beach.ttmod")).Path;
-            author.Manager.BuildProjectTree();
+            author.Manager.BuildProjectTree(follows: false);
             built = TestFolders.Files(author.Project.BuildFiles(GamePlatform.PS2, CancellationToken.None));
         }
 
@@ -270,7 +270,7 @@ public sealed class ModExportRoundTripTests : IDisposable
         {
             AddChunkWithMesh(author, AddUsersPackage(author, "Land"), "levels/earth/land");
             package = (await ExportAsync(author.Project, Info("smartkin.land", "Land"), "land.ttmod")).Path;
-            author.Manager.BuildProjectTree();
+            author.Manager.BuildProjectTree(follows: false);
             var files = author.Project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
             built = TestFolders.Files(files);
             ids = GraphicsIds(files, "land");
@@ -329,7 +329,7 @@ public sealed class ModExportRoundTripTests : IDisposable
 
             (package, var names) = await ExportAsync(author.Project, Info("smartkin.land", "Land"), "land.ttmod");
             modsPackage = new LabURI(names.Rename(land.URI.ToString())!);
-            author.Manager.BuildProjectTree();
+            author.Manager.BuildProjectTree(follows: false);
             var files = author.Project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
             built = TestFolders.Files(files);
             ids = GraphicsIds(files, "land");
@@ -364,7 +364,7 @@ public sealed class ModExportRoundTripTests : IDisposable
         {
             var material = AddChunkWithMesh(author, AddUsersPackage(author, "Land"), "levels/earth/land");
             await ExportAsync(author.Project, Info("smartkin.land", "Land"), "land.ttmod");
-            author.Manager.BuildProjectTree();
+            author.Manager.BuildProjectTree(follows: false);
             first = GraphicsIds(author.Project.BuildFiles(GamePlatform.PS2, CancellationToken.None), "land");
             ((IAsset)material).GetData<MaterialData>().RenderBucket = 3;
             material.Save();
@@ -421,7 +421,7 @@ public sealed class ModExportRoundTripTests : IDisposable
             var project = await WithMods(author, land);
             Assert.True(project.AssetManager.DoesAssetExist(landsMaterial) && project.AssetManager.DoesAssetExist(landsPicture));
             sea = (await ExportAsync(project, Info("smartkin.sea", "Sea"), "sea.ttmod")).Path;
-            author.Manager.BuildProjectTree();
+            author.Manager.BuildProjectTree(follows: false);
             built = TestFolders.Files(project.BuildFiles(GamePlatform.PS2, CancellationToken.None));
         }
 

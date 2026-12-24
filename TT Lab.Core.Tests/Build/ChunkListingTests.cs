@@ -11,6 +11,7 @@ using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Assets.Raw;
 using TT_Lab.Project.Build;
 using TT_Lab.Tests.Support;
@@ -327,8 +328,13 @@ public sealed class ChunkListingTests : IDisposable
     }
 
     // Every file of the project with its write time and contents
-    private Dictionary<string, string> Files() => Directory.EnumerateFiles(_project.Root, "*", SearchOption.AllDirectories)
-        .ToDictionary(file => file, file => $"{File.GetLastWriteTimeUtc(file).Ticks} {Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)))}");
+    private Dictionary<string, string> Files()
+    {
+        // What legacy mode records is written half a second after, which can come between two looks
+        LegacyWrites.Flush();
+        return Directory.EnumerateFiles(_project.Root, "*", SearchOption.AllDirectories)
+            .ToDictionary(file => file, file => $"{File.GetLastWriteTimeUtc(file).Ticks} {Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)))}");
+    }
 
     // The data files of the models, sounds, pictures and sceneries deleted: reading one throws from then on
     private void DeleteDataNotRead()
@@ -726,7 +732,7 @@ public sealed class ChunkListingTests : IDisposable
         Place(beach, AddObject("Lobster", 0x500, package: second.Package()), 1);
         TestMod.InstallAll(first, second);
         var project = _project.Reopen();
-        _project.Manager.BuildProjectTree();
+        _project.Manager.BuildProjectTree(follows: false);
         beach = project.AssetManager.GetAsset<LevelChunk>(beach.URI);
 
         var listing = List(beach);

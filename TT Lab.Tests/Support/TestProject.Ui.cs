@@ -1,7 +1,10 @@
+using System.Diagnostics;
+using Avalonia.Threading;
 using Caliburn.Micro;
 using Splat;
 using TT_Lab.Project;
 using TT_Lab.Services.Hosting;
+using TT_Lab.ViewModels.Editors.Instance;
 using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Tests.Support;
@@ -23,6 +26,23 @@ public sealed partial class TestProject
         Locator.CurrentMutable.RegisterConstant(manager);
         Tree = new ProjectTreeController(new NullEventAggregator());
         Locator.CurrentMutable.RegisterConstant(Tree);
+    }
+
+    // What a save is followed by in the rest of the project goes on in its test's dispatcher (ParticleSystemLinks): a test ending in the middle
+    // of it left it never ending, and the next test closing every editor waited for it for good
+    partial void Finishing()
+    {
+        var waiting = Stopwatch.StartNew();
+        while (ParticleSystemLinks.IsFollowing)
+        {
+            if (waiting.Elapsed > TimeSpan.FromSeconds(10))
+            {
+                throw new TimeoutException("What a save of the default particle systems is followed by didn't end with its test");
+            }
+
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(1);
+        }
     }
 
     partial void Closing()

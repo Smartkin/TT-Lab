@@ -40,6 +40,13 @@ public sealed partial class TestProject : IDisposable
     public string Root { get; }
 
     /// <summary>
+    /// Whether the project's tree and editors follow the file system like the app's, for tests of what other programs write. What a test
+    /// makes has no file until it's saved: the watcher's look at the files, which comes half a second after they changed and so in the
+    /// middle of a test on a busy machine, takes it for deleted
+    /// </summary>
+    public bool FollowsFiles { get; init; }
+
+    /// <summary>
     /// The open project, the one read again once it's reopened (<see cref="Reopen"/>)
     /// </summary>
     public TT_Lab.Project.Project Project { get; private set; }
@@ -56,6 +63,8 @@ public sealed partial class TestProject : IDisposable
     partial void Connecting();
 
     partial void Opening(ProjectManager manager);
+
+    partial void Finishing();
 
     partial void Closing();
 
@@ -112,7 +121,7 @@ public sealed partial class TestProject : IDisposable
             Directory.CreateDirectory(Path.Combine(AssetsPath, directory));
         }
 
-        _projectManager.BuildProjectTree();
+        _projectManager.BuildProjectTree(FollowsFiles);
     }
 
     public Folder GetFolder(Package package, params string[] path)
@@ -128,6 +137,7 @@ public sealed partial class TestProject : IDisposable
 
     public void Dispose()
     {
+        Finishing();
         // What legacy mode recorded is written before the project goes, never into a later test's
         LegacyWrites.Flush();
         Directory.SetCurrentDirectory(_previousDirectory);

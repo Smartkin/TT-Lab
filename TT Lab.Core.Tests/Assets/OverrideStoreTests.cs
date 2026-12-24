@@ -399,8 +399,7 @@ public sealed class OverrideStoreTests : IDisposable
         File.Move(json, away);
         var path = WriteOverride(crab, Values(("Alias", "The project's crab"), ("AssetData.ExitPointCount", 7)));
         var project = Reopen();
-        _project.Manager.BuildProjectTree();
-        _project.Manager.StopTreeWatcher();
+        _project.Manager.BuildProjectTree(follows: false);
         Assert.False(project.AssetManager.DoesAssetExist(crab.URI));
         Assert.Equal([path], project.Overrides.Orphans);
 

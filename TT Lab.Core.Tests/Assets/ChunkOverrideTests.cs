@@ -79,7 +79,7 @@ public sealed class ChunkOverrideTests : IDisposable
         var second = AddPosition("Position 1", 1, 2);
         var chunk = AddBeach(first, second);
         _project.WriteRetail();
-        _project.Manager.BuildProjectTree();
+        _project.Manager.BuildProjectTree(follows: false);
         return (chunk, first, second);
     }
 
@@ -271,7 +271,7 @@ public sealed class ChunkOverrideTests : IDisposable
         _project.WriteRetail();
         Directory.CreateDirectory(Path.Combine(ProjectLayer, "Crates"));
         Directory.CreateDirectory(Path.Combine(ProjectLayer, "Moved"));
-        _project.Manager.BuildProjectTree();
+        _project.Manager.BuildProjectTree(follows: false);
         _project.Manager.WorkableProject = true;
         ((IAsset)game).GetData<ObjectInstanceData>().ObjectId = crate.URI;
         game.Save();
@@ -410,7 +410,7 @@ public sealed class ChunkOverrideTests : IDisposable
 
         var chunk = AddBeach([..instances]);
         _project.WriteRetail();
-        _project.Manager.BuildProjectTree();
+        _project.Manager.BuildProjectTree(follows: false);
         _project.Manager.WorkableProject = true;
         using (ChunkWriteBatch.Begin())
         {
@@ -495,7 +495,7 @@ public sealed class ChunkOverrideTests : IDisposable
         levels["beach"].Save();
         AssetFileStamps.Clear();
         var opened = _project.Reopen();
-        _project.Manager.BuildProjectTree();
+        _project.Manager.BuildProjectTree(follows: false);
         var chunk = opened.AssetManager.GetAsset<LevelChunk>(levels["beach"].URI);
         var addition = opened.AssetManager.GetAsset(added.URI);
         addition.GetData<PositionData>();

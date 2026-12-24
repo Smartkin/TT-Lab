@@ -79,7 +79,7 @@ public sealed class ModIdsTests : IDisposable
         TestMod.InstallAll(first, second);
         _project.Reopen();
         // The build finds the levels through the packages' folders, which opening a project makes
-        _project.Manager.BuildProjectTree();
+        _project.Manager.BuildProjectTree(follows: false);
 
         var objects = BuiltObjects(Project.BuildFiles(GamePlatform.PS2, CancellationToken.None));
 
@@ -116,7 +116,7 @@ public sealed class ModIdsTests : IDisposable
         beach.ItemVersions.Add(crab.URI);
         TestMod.InstallAll(first, second);
         _project.Reopen();
-        _project.Manager.BuildProjectTree();
+        _project.Manager.BuildProjectTree(follows: false);
 
         var objects = BuiltObjects(Project.BuildFiles(GamePlatform.PS2, CancellationToken.None));
 
@@ -154,7 +154,7 @@ public sealed class ModIdsTests : IDisposable
         Place(beach, AddObject("Lobster", SharedId + 1, second.Package(), data => data.SoundSlots = [click.URI]), 1);
         TestMod.InstallAll(first, second);
         _project.Reopen();
-        _project.Manager.BuildProjectTree();
+        _project.Manager.BuildProjectTree(follows: false);
 
         var files = Project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
 

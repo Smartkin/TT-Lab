@@ -89,7 +89,13 @@ What `TestProject` gives you:
 - `Add<T>` registers an asset in the Global PS2 package (or the package given).
 - `WriteRetail()` writes the project the way unpacking does, and `Reopen()` writes the project file and reads the
   project back (`ReopenAsync` from the UI thread).
-- `BuildProjectTree` makes the package folders the way opening a project does.
+- `BuildProjectTree` makes the package folders the way opening a project does. The tree and the editors only follow the
+  file system with `FollowsFiles = true`, for tests of what other programs write: the watcher looks at the files half a
+  second after they changed, in the middle of a test on a busy machine, and takes what the test made and hasn't saved
+  for deleted. A test building the tree through the manager passes `follows: false`.
+- `Dispose` first waits for what a save goes on doing in the background (renamed default particle systems followed in the
+  other chunks and scripts). It runs in its test's dispatcher: left half done it never ends, and the next test closing
+  every editor waits for it for good. Work a test starts and TT Lab waits for elsewhere has to end with its test.
 - `Manager` is the `ProjectManager` it's opened with. That manager has none of TT Lab's dialogues (the core's
   `HeadlessProjectHost` asks nobody), so tests answer its questions through its seams: `AskToMigrate`,
   `AskForRetailDiscs`, `TellMigrated`, `PreferredDiscFolder`.
@@ -164,6 +170,9 @@ another package's types in a test, build the tests with `-c Release` too.
 The Windows runner is slower and has coarser file times than a typical Linux machine:
 
 - **Timing**: run the suite on one CPU core to reproduce its races, `taskset -c 0 dotnet test ...`.
+- **Stalls**: the runner's disk now and then holds a test up for half a second or more, and what TT Lab does in the
+  background once things are quiet (legacy mode's record after 500 ms, the link index after 300 ms) runs in the middle of
+  it. [scripts/stalling_files.c](../../scripts/stalling_files.c) preloaded does that to a test's files on Linux.
 - **File times**: Windows file systems keep write times to their clock's tick (about 16 ms), so code that tells files
   apart by length and write time misses a file written twice in one tick, which a test does now and then. What keeps
   anything read of a file goes by `AssetFileStamps.KeyOf`, or doesn't keep it while the file is recent

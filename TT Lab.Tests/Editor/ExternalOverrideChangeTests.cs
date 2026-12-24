@@ -21,7 +21,7 @@ public sealed class ExternalOverrideChangeTests : IDisposable
 {
     private const string ExitPoints = "Root.AssetData.ExitPointCount";
 
-    private readonly TestProject _project = new(legacy: false);
+    private readonly TestProject _project = new(legacy: false) { FollowsFiles = true };
 
     public void Dispose() => _project.Dispose();
 

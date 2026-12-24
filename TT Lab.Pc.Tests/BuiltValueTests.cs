@@ -91,7 +91,7 @@ public sealed class BuiltValueTests : IDisposable
         using var writes = TT_Lab.Project.RetailWrites.AllowAll();
         File.WriteAllText(file, json.ToString());
         _project.Test.Reopen();
-        _project.Test.Manager.BuildProjectTree();
+        _project.Test.Manager.BuildProjectTree(follows: false);
     }
 
     // The game reads every instance's second integer, and the first model slot of every instance's object

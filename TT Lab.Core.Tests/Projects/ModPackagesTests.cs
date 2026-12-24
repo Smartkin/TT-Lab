@@ -67,7 +67,7 @@ public sealed class ModPackagesTests : IDisposable
     {
         var (mod, crabUri) = InstallCrabMod();
         var project = _project.Project;
-        _project.Manager.BuildProjectTree();
+        _project.Manager.BuildProjectTree(follows: false);
 
         var assets = project.AssetManager.GetAsset<Folder>(new LabURI("res://__GLOBAL_FOLDER__/assets"));
         var package = mod.Package();

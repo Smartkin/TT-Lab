@@ -270,7 +270,7 @@ public sealed class ParticleSystemNameTests : IDisposable
 
             document.Save();
 
-            for (var wait = 0; wait < 200 && !File.ReadAllText(shell.FullDataPath).Contains("system = BLAZE"); wait++)
+            for (var wait = 0; wait < 200 && !(TestFiles.ReadShared(shell.FullDataPath).Contains("system = BLAZE") && TestFiles.ReadShared(script.FullDataPath).Contains("system = BLAZE")); wait++)
             {
                 await Task.Delay(50);
             }
@@ -460,7 +460,7 @@ public sealed class ParticleSystemNameTests : IDisposable
 
         document.Save();
 
-        for (var wait = 0; wait < 100 && !File.ReadAllText(cave.FullDataPath).Contains("\"BLAZE\""); wait++)
+        for (var wait = 0; wait < 100 && !TestFiles.ReadShared(cave.FullDataPath).Contains("\"BLAZE\""); wait++)
         {
             await Task.Delay(50);
         }
@@ -494,7 +494,7 @@ public sealed class ParticleSystemNameTests : IDisposable
             renaming.Close();
             saving.Close();
 
-            for (var wait = 0; wait < 200 && !(File.ReadAllText(shell.FullDataPath).Contains("system = BLAZE") && File.ReadAllText(cave.FullDataPath).Contains("\"BLAZE\"")); wait++)
+            for (var wait = 0; wait < 200 && !(TestFiles.ReadShared(shell.FullDataPath).Contains("system = BLAZE") && TestFiles.ReadShared(cave.FullDataPath).Contains("\"BLAZE\"")); wait++)
             {
                 await Task.Delay(50);
             }

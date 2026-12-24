@@ -196,7 +196,7 @@ public sealed class PackageAssetTests : IDisposable
         Beach.ItemVersions.Add(crab.URI);
         TestMod.InstallAll(first, second);
         _project.Test.Reopen();
-        _project.Test.Manager.BuildProjectTree();
+        _project.Test.Manager.BuildProjectTree(follows: false);
         var package = _project.Make();
         Assert.Empty(package.Problems);
         var objects = ((JObject)package.Table("earth/beach")["Objects"]!).Properties().ToDictionary(entry => entry.Name, entry => (string?)entry.Value);

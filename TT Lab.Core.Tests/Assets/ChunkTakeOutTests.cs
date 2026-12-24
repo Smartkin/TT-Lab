@@ -62,7 +62,7 @@ public sealed class ChunkTakeOutTests : IDisposable
             Directory.CreateDirectory(Path.Combine(_project.AssetsPath, folder));
         }
 
-        _project.Manager.BuildProjectTree();
+        _project.Manager.BuildProjectTree(follows: false);
     }
 
     private Dictionary<string, string> RetailFiles()

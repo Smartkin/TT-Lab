@@ -23,7 +23,7 @@ public sealed class ExternalChangeTests : IDisposable
     private const string Script = "Root.AssetData.Graph";
     private static readonly string EditedElsewhere = BehaviourGraphData.Template.Replace("COM_RENAME_ME", "COM_EDITED_ELSEWHERE");
 
-    private readonly TestProject _project = new();
+    private readonly TestProject _project = new() { FollowsFiles = true };
     private readonly Folder _folder;
     private readonly List<string> _asked = [];
     private bool _reload;

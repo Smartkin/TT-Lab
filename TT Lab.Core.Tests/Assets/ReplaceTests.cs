@@ -124,6 +124,8 @@ public sealed class ReplaceTests : IDisposable
         var build = Path.Combine(_project.Project.ProjectPath, "build") + Path.DirectorySeparatorChar;
         return Directory.GetFiles(_project.Project.ProjectPath, "*", SearchOption.AllDirectories)
             .Where(file => !file.StartsWith(build, StringComparison.Ordinal) && !file.EndsWith(".tson", StringComparison.Ordinal))
+            // Legacy mode's record is written half a second after, which can come between two looks
+            .Where(file => Path.GetFileName(file) != LegacyWrites.FileName)
             .ToDictionary(file => file, FileListing.Sha256OfFile);
     }
 

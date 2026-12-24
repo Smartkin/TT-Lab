@@ -163,7 +163,7 @@ public sealed class PackageConversionTests : IDisposable
     public async Task ATakenOutInstanceIsntInItsLevel()
     {
         var opened = _project.Reopen();
-        _project.Manager.BuildProjectTree();
+        _project.Manager.BuildProjectTree(follows: false);
         Assert.True(await AssetDeletion.DeleteAsync(opened.AssetManager.GetAsset(_first.URI)));
 
         await ConvertedAsync();
