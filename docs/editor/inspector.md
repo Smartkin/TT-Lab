@@ -30,8 +30,8 @@ linked fields, value validation, combo boxes, and link fields with their rules. 
   and models have none of their own; every editor expands downwards. Only custom editors that lay out on their own (font pages,
   animation lists, particle graphs) scroll inside it. `FitToScrollViewport` remains for editors inside a scroll viewer that scrolls
   sideways. Tests hosting `document.Inspector` wrap it in one like the panel does.
-- **Rows** go in the order their properties are declared, a base class's first (`DocumentMetadata`, `DeclarationOrder`), after the ones
-  with an explicit order (`EditorParams.ExplicitOrder`).
+- **Rows** go by their explicit order first (`EditorParams.ExplicitOrder`, 0 when not given, so a negative one goes before the rest),
+  then in the order their properties are declared, a base class's first (`DocumentMetadata`, `DeclarationOrder`).
 - **Captions** are at most 200 pixels wide and wrap; longer ones would squeeze the value next to them to nothing. A caption above its
   editor (`EditorOrientation.Top`: flags, curves, the activated shaders) starts at the row's left.
 - **An asset's data has no editor of its own**: its properties are laid out after the asset's (`EditorInline` on `AssetData`), and data

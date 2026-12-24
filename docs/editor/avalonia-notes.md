@@ -157,11 +157,11 @@ Code reaches into internals in a few places; recheck them after an update:
 
 | Library | Internal | Where |
 |---|---|---|
-| Avalonia | `Avalonia.FreeDesktop.DBusHelper`'s connection fields | `Shared/DBusShutdown.cs` |
+| Avalonia | `Avalonia.FreeDesktop.DBusHelper`'s static `IDisposable` fields (its connections) | `Shared/DBusShutdown.cs` (`ComboBoxDropDownTests` checks it finds some) |
 | Avalonia | `TopLevel.SetCursorOverride` | `Views/PrefabDropTargets.cs` |
 | Dock | `DockControl._activationOrder` (a `Debug.Assert` fires when it's gone) | `ViewModels/EditorTabsFactory.cs` |
 | Nodify | `NodifyEditor.IsMouseCaptureWithin`'s setter | `BlueprintView.ForgetStaleCapture` |
-| Nodify | the drag strategy's `_gridCellSize` | `BlueprintCanvas.SnapTo` |
+| Nodify | `NodifyEditor._draggingStrategy` and that strategy's `_gridCellSize` | `BlueprintCanvas.SnapTo` |
 
 Also recheck the compositor and hit-testing behaviour above when Avalonia changes major or minor version, and that `DockLayoutTests`
 logs no binding warnings.

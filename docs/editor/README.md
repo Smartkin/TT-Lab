@@ -11,7 +11,7 @@ when you need to change anything a user sees.
 graph TD
     Shell["ShellView / ShellViewModel<br/>window, menus"]
     Dock["DockFactory<br/>shell layout"]
-    Panels["Panels<br/>Project Tree, Log, Prefabs,<br/>Chunk Resources, Inspector, History,<br/>Cutscene Timeline"]
+    Panels["Panels<br/>Project Tree, Log, Prefabs,<br/>Chunk Resources, Inspector, History,<br/>Usages, Cutscene Timeline"]
     Viewers["Scenes / Resources<br/>EditorsViewerViewModel"]
     Tabs["Tabs<br/>TabbedEditorViewModel"]
     Doc["DocumentViewModel<br/>property graph, undo history"]
@@ -31,7 +31,8 @@ graph TD
 - **The shell** ([`ShellView`](../../TT%20Lab/Views/ShellView.axaml), [`ShellViewModel`](../../TT%20Lab/ViewModels/ShellViewModel.cs))
   is the main window and its menu bar. Its layout is a Dock layout made in code by
   [`DockFactory`](../../TT%20Lab/ViewModels/DockFactory.cs).
-- **Panels** are singleton Dock documents: the Project Tree, Log, Prefabs, Chunk Resources, Inspector, History and Cutscene Timeline,
+- **Panels** are singleton Dock documents: the Project Tree, Log, Prefabs, Chunk Resources, Inspector, History, Usages and Cutscene
+  Timeline,
   and the two editor viewers, **Scenes** (level chunks) and **Resources** (everything else).
 - **Tabs** in a viewer are `TabbedEditorViewModel`s, one per open asset. A tab has a **document** (what's edited) and, for assets that
   have one, a **viewport**.
@@ -98,5 +99,6 @@ Elsewhere:
 - **Menus are registrations**, never edits of the shell's XAML ([commands-and-menus.md](commands-and-menus.md)).
 - **Every change of a document goes through its nodes**, so it's undoable, followed by every editor showing it and saved
   ([documents-and-property-graph.md](documents-and-property-graph.md)).
-- **Dialogues that tests must answer are hooks**: static `Func<..., Task<...>>` properties (`ValuesPaste.Ask`, `LinkReplacement.Ask`,
-  `ImportExportCommands.AskForFileToRead`, `CutsceneDialogues`, `EditorsViewModel.AskAboutUnsavedChanges`) that tests replace.
+- **Dialogues that tests must answer are hooks**: `Func<..., Task<...>>` properties that tests replace, static ones (`ValuesPaste.Ask`,
+  `LinkReplacement.Ask`, `ImportExportCommands.AskForFileToRead`, `CutsceneDialogues.Ask`) and the editors' own
+  `EditorsViewModel.AskAboutUnsavedChanges`.

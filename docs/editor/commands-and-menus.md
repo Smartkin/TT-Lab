@@ -40,7 +40,7 @@ Every entry has the same parts:
 
 | Member | What it is |
 |---|---|
-| `Id` | Unique in its registry. TT Lab's are `tt-lab.<area>.<name>`; a plugin's start with the plugin's ID and a `/`. Registering an ID again replaces the entry in place. |
+| `Id` | Unique in its registry. TT Lab's are `tt-lab.<area>.<name>` (a panel's Window entry `window.panels.<panel ID>`); a plugin's start with the plugin's ID and a `/`. Registering an ID again replaces the entry in place. |
 | `Header` | What the item says. `HeaderOf(context)` works out another header as the menu opens. |
 | `Group`, `Order` | Entries are shown in groups with separators between them. Groups go by the lowest `Order` of their entries, entries without a group last; within a group by `Order`, then by registration. |
 | `ToolTip` | The item's tooltip. |
@@ -65,7 +65,7 @@ Every entry has the same parts:
 [`ShellMenuRenderer`](../../TT%20Lab/Commands/ShellMenuRenderer.cs) fills the window's menu:
 
 - `ShellView.axaml` keys its submenus with the attached property `ShellMenuPlacement.Menu`; items the XAML places among the commands
-  (Open Recent, Recently Closed Editors) carry `ShellMenuPlacement.Group` and `Order`. Tools and Window have no `x:Name`.
+  (Open Recent, Recently Closed Editors) carry `ShellMenuPlacement.Group` and `Order`. Edit, Tools and Window have no `x:Name`.
 - Gestures go through Avalonia's `HotKeyManager`. Headers, enabled states and check marks are worked out as a submenu opens and the
   items are enabled again once it closes, and their commands are always executable. This is deliberate: Avalonia runs a hot key only for
   an enabled item and only asks a command whether it can run while its menu is open, so a hot key grayed out when the menu was last
@@ -107,6 +107,8 @@ plugin has (it's refused with a warning naming both), and everything a plugin re
 1. Make a command set for your feature, or add to an existing one when it belongs there:
 
    ```csharp
+   using System.Threading.Tasks;
+
    namespace TT_Lab.Commands;
 
    // Tools > Count assets: how many assets the open project has
@@ -182,7 +184,7 @@ or `DockFactory` to add an entry.
   panel show where TT Lab's do.
 - `LegacyModeCommandTests`: the legacy mode's commands.
 - `Support/TestShell`: the shell with TT Lab's panels as the app has them, used by these tests, `ProjectTreeLocateTests` and
-  `RecentProjectsTests`.
+  others.
 
 ## See also
 

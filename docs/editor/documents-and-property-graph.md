@@ -177,7 +177,8 @@ An **editor desc** is a small record deriving from [`EditorDesc`](../../TT%20Lab
 - applies the wrapper attributes (`EditorAttributeAppliers.Apply`);
 - calls the desc's `Finish(editor)` (`FlagsEditorDesc` shows the caption above the bits, for example).
 
-Descs are made on the UI thread whenever an editor is shown. Every desc must have a constructor without parameters.
+Descs are made on the UI thread whenever an editor is shown. A desc registered by key (or named as an element editor) must have a
+public constructor without parameters (`RegisterEditor` refuses one without); a desc registered by type is made by its factory.
 
 ### The editors' view models
 
@@ -251,8 +252,9 @@ The wrapper attributes (`EditorParamWrapperBaseAttribute` and subclasses) are da
 writes into the editor's parameters gets a copy: the metadata's parameters are shared by every editor of the property and kept in the
 cache.
 
-`[EditorLinkedField(typeof(Change), field)]` lives in TT Lab (`TT Lab/Attributes`), so core data can't use it; it's read only from
-`ForeignPropertyAttributes`. Linked fields of TT Lab's data are linked field sets
+`[EditorLinkedField(typeof(Change), field)]` lives in TT Lab (`TT Lab/Attributes`), so core data can't use it: TT Lab gives it only
+through `ForeignPropertyAttributes` (a plugin's editor part may put it on its own types). Linked fields of the core's data are linked
+field sets
 ([inspector.md](inspector.md#linked-fields)).
 
 `EditorMetadataSnapshotTests` keeps the metadata the inspector gets of every type of `TT_Lab.Assets*`/`TT_Lab.AssetData*` with editor

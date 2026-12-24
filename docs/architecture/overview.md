@@ -10,8 +10,8 @@ into each layer.
 | Project | What it is | Language and build settings |
 |---|---|---|
 | [`TwinTech/`](../../TwinTech/) | Reads and writes Crash Twinsanity's binary formats (PS2 and Xbox), and the AgentLab script language (compiler, decompiler, completion). Root namespace `Twinsanity`. | C# 11 (`LangVersion 11`): no collection expressions or class primary constructors. Nullable off. XML docs generated. |
-| [`TT Lab.Core/`](../../TT%20Lab.Core/) | The UI-free core shared by the editor, the ModManager and the converter: assets, projects, unpacking and building, packages and overrides, prefabs, Play in PCSX2, importers and exporters, mods, discs, the binary patch, the tools' installer, the engine tools, the plugin system's core, the blueprints' model and layout. Assembly `TT Lab.Core`, namespace `TT_Lab`. | Latest C#, nullable on, unsafe allowed, no implicit usings, no UI framework. Public surface documented (CS1591 is an error). |
-| [`TT Lab/`](../../TT%20Lab/) | The Avalonia desktop editor. Assembly `TT Lab`, namespace `TT_Lab`. | Latest C#, nullable on, unsafe allowed. Public surface documented (CS1591 is an error). Compiled bindings by default. Server GC. |
+| [`TT Lab.Core/`](../../TT%20Lab.Core/) | The UI-free core shared by the editor, the ModManager and the converter: assets, projects, unpacking and building, packages and overrides, prefabs, Play in PCSX2, importers and exporters, mods, discs, the binary patch, the tools' installer, the engine tools, the plugin system's core, the blueprints' model and layout. Assembly `TT Lab.Core`, namespace `TT_Lab`. | C# 12 (.NET 8's default, no `LangVersion`), nullable on, unsafe allowed, no implicit usings, no UI framework. Public surface documented (CS1591 is an error). |
+| [`TT Lab/`](../../TT%20Lab/) | The Avalonia desktop editor. Assembly `TT Lab`, namespace `TT_Lab`. | C# 12 (.NET 8's default), nullable on, unsafe allowed. Public surface documented (CS1591 is an error). Compiled bindings by default. Server GC. |
 | [`TT Lab.Pc/`](../../TT%20Lab.Pc/) | Makes the PC port's resource package and levels ([`PC_FORMAT.md`](../../PC_FORMAT.md)) of an open project, for the converter and the ModManager. No UI. Namespace `TT_Lab.Pc`. | Nullable on, no implicit usings. |
 | [`TT Lab.ModManager/`](../../TT%20Lab.ModManager/) | The players' app that installs mods into a disc image or for the PC port. Avalonia on the core and `TT Lab.Pc`. Assembly `TT Lab ModManager`. | Nullable on, compiled bindings, published as one self-contained file. |
 | [`TT Lab.Converter/`](../../TT%20Lab.Converter/) | The PC converter: the game or a project as the PC port's files, with a window and a command line. Assembly `TT Lab Converter`. Its UI-free part is `Converting/`. | Nullable on, compiled bindings, published as one self-contained file. |
@@ -58,7 +58,10 @@ graph TD
     Shared -. compiled into .-> MM
     Shared -. compiled into .-> Conv
     PCore --> Core
+    PCore --> TwinTech
     PEditor --> Lab
+    PEditor --> Core
+    PEditor --> TwinTech
     PEditor --> PCore
 ```
 
@@ -98,8 +101,8 @@ What this means when you write code:
 
 ### The public surface is the plugin API
 
-Every `public` type and member of TwinTech, the core and TT Lab is part of the plugin API. The XML documentation of the public surface
-is compiled with CS1591 as an error, and `PublicSurfaceTests` ([`TT Lab.Tests/Architecture/`](../../TT%20Lab.Tests/Architecture/))
+Every `public` type and member of TwinTech, the core and TT Lab is part of the plugin API. The core's and TT Lab's XML documentation
+is compiled with CS1591 (a missing comment on a public member) as an error, and `PublicSurfaceTests` ([`TT Lab.Tests/Architecture/`](../../TT%20Lab.Tests/Architecture/))
 keeps a snapshot of every public type and member in `PublicSurface/<assembly>.PublicSurface.txt` (`UPDATE_SNAPSHOTS=1` rewrites them).
 So:
 
@@ -154,7 +157,7 @@ TT Lab uses Microsoft's DI container bridged to Splat, ReactiveUI's service loca
 3. `PluginHost.Start(services)` loads the plugins first: their panels must be in the container, and their views and services go into it.
 4. `AddLabServices()` registers the services: `IWindowManager` and `IEventAggregator` (Caliburn), `IProjectHost`, `ProjectManager`,
    `ProjectManagerBridge`, the active chunk and audio services, `Pcsx2Service`, `ProjectTreeController`, the Discord presence, the
-   Blender link server, `PrefabPictures` (all singletons) and `IDataValidatorService`.
+   Blender link server, `PrefabPictures` (all singletons) and `IDataValidatorService` (transient).
 5. `RegisterAllViewsAndViewModels(typeof(App).Assembly)` registers views and view models:
    - Every non-abstract class whose name ends in `ViewModel` is registered as **transient**, except `ShellViewModel` (the singleton
      `ILabManager`), the registered dock panels (`DockPanels`, singletons) and the types in `DependencyInjection.SingletonViewModels`
@@ -258,8 +261,8 @@ Step by step:
 - **Never reference a UI library from the core**, or from anything the core references. `CoreBoundaryTests` catches it, also through
   NuGet dependencies.
 - **Keep new code `internal`** unless it is meant for plugins; the public surface is snapshot-tested and documented.
-- **The core may not assume a UI thread.** It hands UI work to `MainThread.Current`, which runs inline in the ModManager's tests and
-  the core's tests. See [threading.md](threading.md).
+- **The core may not assume a UI thread.** It hands UI work to `MainThread.Current`, which runs work inline where no host set
+  one (the core's tests, programs without a UI). See [threading.md](threading.md).
 - **One project per process.** `ProjectContext` and the current directory are global, so tests that open a project run in one xUnit
   collection (`[Collection(ProjectCollection.Name)]`).
 - **Platform-specific code** is gated by `_WINDOWS`/`_LINUX`, which `TT Lab.csproj` sets from the OS doing the build: each platform is

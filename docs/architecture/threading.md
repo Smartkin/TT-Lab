@@ -38,7 +38,7 @@ flowchart LR
 | From | To | Use |
 |---|---|---|
 | Any thread in TT Lab | UI thread | `Dispatcher.UIThread.Post(action)` (or `Invoke` to wait; `DispatcherPriority.Background` for work after input and rendering). |
-| Any thread in the core | UI thread | `MainThread.Current.Post(action, background)` / `Invoke(action)`. In a program without a UI (the core's tests, the ModManager's) it runs inline. |
+| Any thread in the core | UI thread | `MainThread.Current.Post(action, background)` / `Invoke(action)`. Where no host set one (the core's tests, the Command Interface) it runs inline; the ModManager and the converter set their own. |
 | An observable | UI thread | `.ObserveOn(RxSchedulers.MainThreadScheduler)`. Mind the ordering pitfall below. |
 | UI thread | Render thread | `RenderContext.QueueRenderAction(action)` for GL work and scene graph structure; transforms, a skin's bones and weights through `Renderable.QueueRenderTransform`. |
 | UI thread | Task pool | `Task.Run`, `RxSchedulers.TaskpoolScheduler.Schedule`, `Observable.Start(..., RxSchedulers.TaskpoolScheduler)`. |
@@ -91,7 +91,7 @@ The details are in [../rendering/README.md](../rendering/README.md) and [../rend
 - **Data belongs to whoever loaded it.** A build gives each chunk an `AssetDataScope` (an `AsyncLocal`): the data a chunk loads and the
   internal assets it makes stay in the scope and are released when the chunk is written, so chunks never touch each other's data or the
   data editors have open. A build only reads the editors' data.
-- **Builds and hot reload wait for editors to settle.** A tab still loading may hold data it doesn't track yet, and a scene being built
+- **Hot reload waits for editors to settle.** A tab still loading may hold data it doesn't track yet, and a scene being built
   adds internal assets from its own thread. `EditorsViewModel.WaitForEditorsToSettle` waits until every tab is loaded, no scene is being
   built and the project is workable before reloading changed files. Releasing unused data when an editor closes
   (`ReleaseUnusedAssetData`) is skipped altogether while any tab is loading, a scene is being built, or a build or save makes the
