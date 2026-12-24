@@ -310,9 +310,8 @@ whole cache (`IsReset`).
 the header's offsets can't hold. It never holds every file in memory (the PAL disc's archive is 930 MB).
 
 `Ps2ImagePacker` polls the native packing every half second and stops with an error once the image passes
-`MostImageBytes(folder)`: some builds of the native library (the Windows DLL among them) can run away writing zero
-sectors. A runaway packer's thread
-can't be stopped, so later packings are refused until the program closes, and the error says so.
+`MostImageBytes(folder)`: a packer that runs away goes on writing zero sectors past the image's end. Its thread can't be
+stopped, so later packings are refused until the program closes, and the error says so.
 
 ### Xbox
 

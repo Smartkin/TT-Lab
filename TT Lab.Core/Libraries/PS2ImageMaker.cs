@@ -11,9 +11,8 @@ internal static partial class Ps2ImageMaker
     public static Progress StartPacking(string twinsPath, string imagePathName)
     {
         var ptr = start_packing(twinsPath, imagePathName);
-        // The library before its tt-lab-2.0.0 branch (the Windows one still) starts its progress over but not the copy it hands out, which
-        // polls give until the packing's thread first reports: the last packing's, finished. Only polls write the copy, the packing's thread
-        // never does
+        // The library before its tt-lab-2.0.0 branch starts its progress over but not the copy it hands out, which polls give until the
+        // packing's thread first reports: the last packing's, finished. Only polls write the copy, the packing's thread never does
         Marshal.StructureToPtr(new ProgressC { file_name = "" }, ptr, false);
         var progress = (ProgressC)Marshal.PtrToStructure(ptr, typeof(ProgressC))!;
         var prog = new Progress
@@ -86,10 +85,9 @@ internal static partial class Ps2ImageMaker
 }
 
 // PS2ImageMaker's packing of a folder, polled until it's done, one at a time: the library has one packing and one progress for the process.
-// An image growing past what the folder's files make is the packer running away (the library before its tt-lab-2.0.0 branch, the Windows one
-// still, wrote zero sectors past the image's end until the memory ran out when a count of them was left unset), which stops with an error.
-// Its thread can't be stopped and keeps the library's progress, so no other packing starts until the program is closed, which the error says
-// to do right away
+// An image growing past what the folder's files make is the packer running away (the library before its tt-lab-2.0.0 branch wrote zero
+// sectors past the image's end until the memory ran out when a count of them was left unset), which stops with an error. Its thread can't be
+// stopped and keeps the library's progress, so no other packing starts until the program is closed, which the error says to do right away
 internal sealed class Ps2ImagePacker
 {
     private const long SectorSize = 2048;
