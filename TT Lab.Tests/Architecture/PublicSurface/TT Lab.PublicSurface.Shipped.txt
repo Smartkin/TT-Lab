@@ -1,0 +1,416 @@
+# Plugin API 1, oldest core part 1, oldest editor part 1
+public class TT_Lab.Attributes.EditorLinkedFieldAttribute : System.Attribute
+plugins can derive from TT_Lab.Attributes.EditorLinkedFieldAttribute
+public TT_Lab.Attributes.EditorLinkedFieldAttribute.ctor(System.Type, string)
+public System.Type TT_Lab.Attributes.EditorLinkedFieldAttribute.ActionChange { get; }
+public string TT_Lab.Attributes.EditorLinkedFieldAttribute.LinkedField { get; }
+public interface TT_Lab.Attributes.IFieldChange
+plugins can implement TT_Lab.Attributes.IFieldChange
+public void TT_Lab.Attributes.IFieldChange.DataChanged(TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode, TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode)
+public virtual void TT_Lab.Attributes.IFieldChange.Linked(TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode, TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode)
+public sealed record TT_Lab.Commands.AssetCommand : System.IEquatable<TT_Lab.Commands.AssetCommand>
+public TT_Lab.Commands.AssetCommand.ctor(string, string)
+public TT_Lab.Commands.AssetCommand TT_Lab.Commands.AssetCommand.<Clone>$()
+public System.Func<TT_Lab.Commands.AssetCommandContext, bool> TT_Lab.Commands.AssetCommand.AppliesTo { get; init; }
+public void TT_Lab.Commands.AssetCommand.Deconstruct(out string, out string)
+public bool TT_Lab.Commands.AssetCommand.Equals(TT_Lab.Commands.AssetCommand)
+public override bool TT_Lab.Commands.AssetCommand.Equals(object)
+public override int TT_Lab.Commands.AssetCommand.GetHashCode()
+public string TT_Lab.Commands.AssetCommand.Group { get; init; }
+public string TT_Lab.Commands.AssetCommand.Header { get; init; }
+public System.Func<TT_Lab.Commands.AssetCommandContext, string> TT_Lab.Commands.AssetCommand.HeaderOf { get; init; }
+public string TT_Lab.Commands.AssetCommand.Id { get; init; }
+public System.Func<TT_Lab.Commands.AssetCommandContext, bool> TT_Lab.Commands.AssetCommand.IsChecked { get; init; }
+public int TT_Lab.Commands.AssetCommand.Order { get; init; }
+public TT_Lab.Commands.AssetCommandPlaces TT_Lab.Commands.AssetCommand.Places { get; init; }
+public System.Func<TT_Lab.Commands.AssetCommandContext, System.Threading.Tasks.Task> TT_Lab.Commands.AssetCommand.Run { get; init; }
+public override string TT_Lab.Commands.AssetCommand.ToString()
+public string TT_Lab.Commands.AssetCommand.ToolTip { get; init; }
+public System.Func<TT_Lab.Commands.AssetCommandContext, string> TT_Lab.Commands.AssetCommand.WhyDisabled { get; init; }
+public static bool TT_Lab.Commands.AssetCommand.op_Equality(TT_Lab.Commands.AssetCommand, TT_Lab.Commands.AssetCommand)
+public static bool TT_Lab.Commands.AssetCommand.op_Inequality(TT_Lab.Commands.AssetCommand, TT_Lab.Commands.AssetCommand)
+public sealed class TT_Lab.Commands.AssetCommandContext : TT_Lab.Commands.CommandContext
+public TT_Lab.Assets.IAsset TT_Lab.Commands.AssetCommandContext.Asset { get; }
+public TT_Lab.ViewModels.Editors.DocumentViewModel TT_Lab.Commands.AssetCommandContext.Document { get; }
+public TT_Lab.Commands.AssetCommandPlaces TT_Lab.Commands.AssetCommandContext.Place { get; }
+public enum TT_Lab.Commands.AssetCommandPlaces : int
+public TT_Lab.Commands.AssetCommandPlaces.All = 7
+public TT_Lab.Commands.AssetCommandPlaces.AssetHeader = 4
+public TT_Lab.Commands.AssetCommandPlaces.ChunkResources = 2
+public TT_Lab.Commands.AssetCommandPlaces.ProjectTree = 1
+public static class TT_Lab.Commands.AssetCommands
+public static void TT_Lab.Commands.AssetCommands.Add(TT_Lab.Commands.AssetCommand)
+public class TT_Lab.Commands.CommandContext
+public TT_Lab.Assets.IAsset TT_Lab.Commands.CommandContext.ActiveAsset { get; }
+public Avalonia.Controls.TopLevel TT_Lab.Commands.CommandContext.MainWindow { get; }
+public void TT_Lab.Commands.CommandContext.OpenEditor(TT_Lab.Assets.IAsset)
+public TT_Lab.Project.IProject TT_Lab.Commands.CommandContext.Project { get; }
+public System.IServiceProvider TT_Lab.Commands.CommandContext.Services { get; }
+public void TT_Lab.Commands.CommandContext.ShowPanel(string)
+public sealed record TT_Lab.Commands.MenuCommand : System.IEquatable<TT_Lab.Commands.MenuCommand>
+public TT_Lab.Commands.MenuCommand.ctor(string, string, string)
+public TT_Lab.Commands.MenuCommand TT_Lab.Commands.MenuCommand.<Clone>$()
+public void TT_Lab.Commands.MenuCommand.Deconstruct(out string, out string, out string)
+public bool TT_Lab.Commands.MenuCommand.Equals(TT_Lab.Commands.MenuCommand)
+public override bool TT_Lab.Commands.MenuCommand.Equals(object)
+public Avalonia.Input.KeyGesture TT_Lab.Commands.MenuCommand.Gesture { get; init; }
+public override int TT_Lab.Commands.MenuCommand.GetHashCode()
+public string TT_Lab.Commands.MenuCommand.Group { get; init; }
+public string TT_Lab.Commands.MenuCommand.Header { get; init; }
+public System.Func<TT_Lab.Commands.CommandContext, string> TT_Lab.Commands.MenuCommand.HeaderOf { get; init; }
+public string TT_Lab.Commands.MenuCommand.Id { get; init; }
+public System.Func<TT_Lab.Commands.CommandContext, bool> TT_Lab.Commands.MenuCommand.IsChecked { get; init; }
+public string TT_Lab.Commands.MenuCommand.Menu { get; init; }
+public string TT_Lab.Commands.MenuCommand.Name { get; init; }
+public int TT_Lab.Commands.MenuCommand.Order { get; init; }
+public System.Func<TT_Lab.Commands.CommandContext, System.Threading.Tasks.Task> TT_Lab.Commands.MenuCommand.Run { get; init; }
+public override string TT_Lab.Commands.MenuCommand.ToString()
+public string TT_Lab.Commands.MenuCommand.ToolTip { get; init; }
+public System.Func<TT_Lab.Commands.CommandContext, string> TT_Lab.Commands.MenuCommand.WhyDisabled { get; init; }
+public static bool TT_Lab.Commands.MenuCommand.op_Equality(TT_Lab.Commands.MenuCommand, TT_Lab.Commands.MenuCommand)
+public static bool TT_Lab.Commands.MenuCommand.op_Inequality(TT_Lab.Commands.MenuCommand, TT_Lab.Commands.MenuCommand)
+public sealed record TT_Lab.Commands.PropertyCommand : System.IEquatable<TT_Lab.Commands.PropertyCommand>
+public TT_Lab.Commands.PropertyCommand.ctor(string, string)
+public TT_Lab.Commands.PropertyCommand TT_Lab.Commands.PropertyCommand.<Clone>$()
+public System.Func<TT_Lab.Commands.PropertyCommandContext, bool> TT_Lab.Commands.PropertyCommand.AppliesTo { get; init; }
+public void TT_Lab.Commands.PropertyCommand.Deconstruct(out string, out string)
+public bool TT_Lab.Commands.PropertyCommand.Equals(TT_Lab.Commands.PropertyCommand)
+public override bool TT_Lab.Commands.PropertyCommand.Equals(object)
+public override int TT_Lab.Commands.PropertyCommand.GetHashCode()
+public string TT_Lab.Commands.PropertyCommand.Group { get; init; }
+public string TT_Lab.Commands.PropertyCommand.Header { get; init; }
+public System.Func<TT_Lab.Commands.PropertyCommandContext, string> TT_Lab.Commands.PropertyCommand.HeaderOf { get; init; }
+public string TT_Lab.Commands.PropertyCommand.Id { get; init; }
+public System.Func<TT_Lab.Commands.PropertyCommandContext, bool> TT_Lab.Commands.PropertyCommand.IsChecked { get; init; }
+public int TT_Lab.Commands.PropertyCommand.Order { get; init; }
+public System.Func<TT_Lab.Commands.PropertyCommandContext, System.Threading.Tasks.Task> TT_Lab.Commands.PropertyCommand.Run { get; init; }
+public override string TT_Lab.Commands.PropertyCommand.ToString()
+public string TT_Lab.Commands.PropertyCommand.ToolTip { get; init; }
+public System.Func<TT_Lab.Commands.PropertyCommandContext, string> TT_Lab.Commands.PropertyCommand.WhyDisabled { get; init; }
+public static bool TT_Lab.Commands.PropertyCommand.op_Equality(TT_Lab.Commands.PropertyCommand, TT_Lab.Commands.PropertyCommand)
+public static bool TT_Lab.Commands.PropertyCommand.op_Inequality(TT_Lab.Commands.PropertyCommand, TT_Lab.Commands.PropertyCommand)
+public sealed class TT_Lab.Commands.PropertyCommandContext : TT_Lab.Commands.CommandContext
+public TT_Lab.ViewModels.Editors.DocumentViewModel TT_Lab.Commands.PropertyCommandContext.Document { get; }
+public TT_Lab.ViewModels.Editors.DocumentNodeViewModel TT_Lab.Commands.PropertyCommandContext.Node { get; }
+public TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode TT_Lab.Commands.PropertyCommandContext.Property { get; }
+public string TT_Lab.Commands.PropertyCommandContext.WhyValuesCantBePasted { get; }
+public static class TT_Lab.Commands.PropertyCommands
+public static void TT_Lab.Commands.PropertyCommands.Add(TT_Lab.Commands.PropertyCommand)
+public static class TT_Lab.Commands.ShellMenus
+public static void TT_Lab.Commands.ShellMenus.Add(TT_Lab.Commands.MenuCommand)
+public const string TT_Lab.Commands.ShellMenus.Build = "BuildSubMenu"
+public const string TT_Lab.Commands.ShellMenus.Edit = "EditSubMenu"
+public const string TT_Lab.Commands.ShellMenus.Project = "ProjectSubMenu"
+public const string TT_Lab.Commands.ShellMenus.Tools = "ToolsSubMenu"
+public const string TT_Lab.Commands.ShellMenus.Window = "WindowSubMenu"
+public sealed record TT_Lab.Commands.ViewportCommand : System.IEquatable<TT_Lab.Commands.ViewportCommand>
+public TT_Lab.Commands.ViewportCommand.ctor(string, string)
+public TT_Lab.Commands.ViewportCommand TT_Lab.Commands.ViewportCommand.<Clone>$()
+public System.Func<TT_Lab.Commands.ViewportMenuContext, bool> TT_Lab.Commands.ViewportCommand.AppliesTo { get; init; }
+public void TT_Lab.Commands.ViewportCommand.Deconstruct(out string, out string)
+public bool TT_Lab.Commands.ViewportCommand.Equals(TT_Lab.Commands.ViewportCommand)
+public override bool TT_Lab.Commands.ViewportCommand.Equals(object)
+public override int TT_Lab.Commands.ViewportCommand.GetHashCode()
+public string TT_Lab.Commands.ViewportCommand.Group { get; init; }
+public string TT_Lab.Commands.ViewportCommand.Header { get; init; }
+public System.Func<TT_Lab.Commands.ViewportMenuContext, string> TT_Lab.Commands.ViewportCommand.HeaderOf { get; init; }
+public string TT_Lab.Commands.ViewportCommand.Id { get; init; }
+public System.Func<TT_Lab.Commands.ViewportMenuContext, bool> TT_Lab.Commands.ViewportCommand.IsChecked { get; init; }
+public TT_Lab.Commands.ViewportMenuModes TT_Lab.Commands.ViewportCommand.Modes { get; init; }
+public int TT_Lab.Commands.ViewportCommand.Order { get; init; }
+public System.Func<TT_Lab.Commands.ViewportMenuContext, System.Threading.Tasks.Task> TT_Lab.Commands.ViewportCommand.Run { get; init; }
+public override string TT_Lab.Commands.ViewportCommand.ToString()
+public string TT_Lab.Commands.ViewportCommand.ToolTip { get; init; }
+public System.Func<TT_Lab.Commands.ViewportMenuContext, string> TT_Lab.Commands.ViewportCommand.WhyDisabled { get; init; }
+public static bool TT_Lab.Commands.ViewportCommand.op_Equality(TT_Lab.Commands.ViewportCommand, TT_Lab.Commands.ViewportCommand)
+public static bool TT_Lab.Commands.ViewportCommand.op_Inequality(TT_Lab.Commands.ViewportCommand, TT_Lab.Commands.ViewportCommand)
+public static class TT_Lab.Commands.ViewportCommands
+public static void TT_Lab.Commands.ViewportCommands.Add(TT_Lab.Commands.ViewportCommand)
+public sealed class TT_Lab.Commands.ViewportMenuContext : TT_Lab.Commands.CommandContext
+public TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode TT_Lab.Commands.ViewportMenuContext.AddElement(System.Type, string, object, string)
+public System.IDisposable TT_Lab.Commands.ViewportMenuContext.BeginStep(string)
+public TT_Lab.Assets.LevelChunk TT_Lab.Commands.ViewportMenuContext.Chunk { get; }
+public GlmSharp.vec3 TT_Lab.Commands.ViewportMenuContext.Cursor { get; }
+public TT_Lab.ViewModels.Editors.DocumentViewModel TT_Lab.Commands.ViewportMenuContext.Document { get; }
+public bool TT_Lab.Commands.ViewportMenuContext.IsCursorPlaced { get; }
+public TT_Lab.Commands.ViewportMenuModes TT_Lab.Commands.ViewportMenuContext.Mode { get; }
+public void TT_Lab.Commands.ViewportMenuContext.Place(TT_Lab.Assets.IAsset, GlmSharp.vec3?, string)
+public System.Collections.Generic.IReadOnlyList<TT_Lab.ViewModels.Interfaces.ViewportObject> TT_Lab.Commands.ViewportMenuContext.Selection { get; }
+public enum TT_Lab.Commands.ViewportMenuModes : int
+public TT_Lab.Commands.ViewportMenuModes.Instances = 1
+public TT_Lab.Commands.ViewportMenuModes.SceneryCollision = 4
+public TT_Lab.Commands.ViewportMenuModes.SceneryMeshes = 2
+public sealed class TT_Lab.Plugins.EditorPluginContext
+public void TT_Lab.Plugins.EditorPluginContext.OpenEditor(TT_Lab.Assets.IAsset)
+public TT_Lab.Plugins.PluginInfo TT_Lab.Plugins.EditorPluginContext.Plugin { get; }
+public event System.Action<TT_Lab.Project.IProject> TT_Lab.Plugins.EditorPluginContext.ProjectClosing
+public event System.Action<TT_Lab.Project.IProject> TT_Lab.Plugins.EditorPluginContext.ProjectOpened
+public Microsoft.Extensions.DependencyInjection.IServiceCollection TT_Lab.Plugins.EditorPluginContext.Services { get; }
+public TT_Lab.Plugins.PluginSettings TT_Lab.Plugins.EditorPluginContext.Settings { get; }
+public interface TT_Lab.Plugins.IEditorPlugin
+plugins can implement TT_Lab.Plugins.IEditorPlugin
+public void TT_Lab.Plugins.IEditorPlugin.Register(TT_Lab.Plugins.EditorPluginContext)
+public class TT_Lab.Rendering.Objects.EditableObject : TT_Lab.Rendering.Renderable
+public GlmSharp.vec3 TT_Lab.Rendering.Objects.EditableObject.GetEditorPosition()
+public GlmSharp.vec3 TT_Lab.Rendering.Objects.EditableObject.GetEditorRotation()
+public GlmSharp.vec3 TT_Lab.Rendering.Objects.EditableObject.GetEditorScale()
+public bool TT_Lab.Rendering.Objects.EditableObject.IsSelected { get; }
+public override void TT_Lab.Rendering.Objects.EditableObject.SetPosition(GlmSharp.vec3)
+public void TT_Lab.Rendering.Objects.EditableObject.SetRotation(GlmSharp.quat)
+public void TT_Lab.Rendering.Objects.EditableObject.SetScale(GlmSharp.vec3)
+public class TT_Lab.Rendering.Objects.PolylineVisual : TT_Lab.Rendering.Objects.EditableObject
+public interface TT_Lab.Rendering.Providers.IViewportObjectProvider
+plugins can implement TT_Lab.Rendering.Providers.IViewportObjectProvider
+public System.Collections.Generic.List<TT_Lab.ViewModels.Interfaces.ViewportObject> TT_Lab.Rendering.Providers.IViewportObjectProvider.GetViewportObjects(TT_Lab.AssetData.IDocumentModel, TT_Lab.ViewModels.ViewportContext, TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode)
+public System.Type TT_Lab.Rendering.Providers.IViewportObjectProvider.ModelType { get; }
+public abstract class TT_Lab.Rendering.Providers.ViewportObjectProvider<TModel> : TT_Lab.Rendering.Providers.IViewportObjectProvider where TModel : class, TT_Lab.AssetData.IDocumentModel
+plugins can derive from TT_Lab.Rendering.Providers.ViewportObjectProvider<TModel>
+protected TT_Lab.Rendering.Providers.ViewportObjectProvider.ctor()
+public abstract System.Collections.Generic.List<TT_Lab.ViewModels.Interfaces.ViewportObject> TT_Lab.Rendering.Providers.ViewportObjectProvider.GetViewportObjects(TModel, TT_Lab.ViewModels.ViewportContext, TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode)
+public System.Type TT_Lab.Rendering.Providers.ViewportObjectProvider.ModelType { get; }
+public static class TT_Lab.Rendering.Providers.ViewportObjectProviders
+public static void TT_Lab.Rendering.Providers.ViewportObjectProviders.Register(TT_Lab.Rendering.Providers.IViewportObjectProvider)
+public static class TT_Lab.Rendering.Providers.ViewportVisuals
+public static TT_Lab.Rendering.Objects.EditableObject TT_Lab.Rendering.Providers.ViewportVisuals.Box(TT_Lab.ViewModels.ViewportContext, string, GlmSharp.vec3, System.Drawing.Color)
+public static TT_Lab.Rendering.Objects.PolylineVisual TT_Lab.Rendering.Providers.ViewportVisuals.Lines(TT_Lab.ViewModels.ViewportContext, string, System.Collections.Generic.IReadOnlyList<GlmSharp.vec3>, System.Drawing.Color, bool = false)
+public static TT_Lab.Rendering.Objects.EditableObject TT_Lab.Rendering.Providers.ViewportVisuals.Marker(TT_Lab.ViewModels.ViewportContext, string, System.Drawing.Color)
+public static TT_Lab.Rendering.Objects.EditableObject TT_Lab.Rendering.Providers.ViewportVisuals.Model(TT_Lab.ViewModels.ViewportContext, string, TT_Lab.Assets.LabURI)
+public static void TT_Lab.Rendering.Providers.ViewportVisuals.SetLines(TT_Lab.Rendering.Objects.PolylineVisual, System.Collections.Generic.IReadOnlyList<GlmSharp.vec3>, System.Drawing.Color, bool = false)
+public abstract class TT_Lab.Rendering.Renderable
+public sealed override int TT_Lab.Rendering.Renderable.GetHashCode()
+public bool TT_Lab.Rendering.Renderable.IsVisible { get; set; }
+public string TT_Lab.Rendering.Renderable.Name { get; }
+public virtual void TT_Lab.Rendering.Renderable.SetPosition(GlmSharp.vec3)
+public static class TT_Lab.Util.AssetIcons
+public static void TT_Lab.Util.AssetIcons.Register<TAsset>(System.Func<TAsset, Avalonia.Media.Imaging.Bitmap>) where TAsset : TT_Lab.Assets.IAsset
+public abstract record TT_Lab.ViewModels.Editors.Descs.EditorDesc : System.IEquatable<TT_Lab.ViewModels.Editors.Descs.EditorDesc>
+plugins can derive from TT_Lab.ViewModels.Editors.Descs.EditorDesc
+protected TT_Lab.ViewModels.Editors.Descs.EditorDesc.ctor()
+protected TT_Lab.ViewModels.Editors.Descs.EditorDesc.ctor(TT_Lab.ViewModels.Editors.Descs.EditorDesc)
+public abstract TT_Lab.ViewModels.Editors.Descs.EditorDesc TT_Lab.ViewModels.Editors.Descs.EditorDesc.<Clone>$()
+protected virtual TT_Lab.ViewModels.Editors.DocumentNodeViewModel TT_Lab.ViewModels.Editors.Descs.EditorDesc.ConstructInternal()
+public TT_Lab.ViewModels.Editors.DocumentViewModel TT_Lab.ViewModels.Editors.Descs.EditorDesc.Document { get; init; }
+protected virtual System.Type TT_Lab.ViewModels.Editors.Descs.EditorDesc.EqualityContract { get; }
+public override bool TT_Lab.ViewModels.Editors.Descs.EditorDesc.Equals(object)
+public virtual bool TT_Lab.ViewModels.Editors.Descs.EditorDesc.Equals(TT_Lab.ViewModels.Editors.Descs.EditorDesc)
+protected virtual void TT_Lab.ViewModels.Editors.Descs.EditorDesc.Finish(TT_Lab.ViewModels.Editors.DocumentNodeViewModel)
+public override int TT_Lab.ViewModels.Editors.Descs.EditorDesc.GetHashCode()
+public TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode TT_Lab.ViewModels.Editors.Descs.EditorDesc.Node { get; init; }
+protected virtual bool TT_Lab.ViewModels.Editors.Descs.EditorDesc.PrintMembers(System.Text.StringBuilder)
+public virtual bool TT_Lab.ViewModels.Editors.Descs.EditorDesc.ShowsInSidePane { get; }
+public override string TT_Lab.ViewModels.Editors.Descs.EditorDesc.ToString()
+public static bool TT_Lab.ViewModels.Editors.Descs.EditorDesc.op_Equality(TT_Lab.ViewModels.Editors.Descs.EditorDesc, TT_Lab.ViewModels.Editors.Descs.EditorDesc)
+public static bool TT_Lab.ViewModels.Editors.Descs.EditorDesc.op_Inequality(TT_Lab.ViewModels.Editors.Descs.EditorDesc, TT_Lab.ViewModels.Editors.Descs.EditorDesc)
+public static class TT_Lab.ViewModels.Editors.Descs.EditorDescRegistry
+public static void TT_Lab.ViewModels.Editors.Descs.EditorDescRegistry.Register(System.Type, System.Func<TT_Lab.ViewModels.Editors.DocumentViewModel, TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode, TT_Lab.ViewModels.Editors.Descs.EditorDesc>)
+public static void TT_Lab.ViewModels.Editors.Descs.EditorDescRegistry.Register<T>(System.Func<TT_Lab.ViewModels.Editors.DocumentViewModel, TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode, TT_Lab.ViewModels.Editors.Descs.EditorDesc>)
+public static void TT_Lab.ViewModels.Editors.Descs.EditorDescRegistry.RegisterEditor(string, System.Type)
+public abstract class TT_Lab.ViewModels.Editors.DocumentBaseViewModel : ReactiveUI.ReactiveObject, ReactiveUI.IHandleObservableErrors, ReactiveUI.IReactiveNotifyPropertyChanged<ReactiveUI.IReactiveObject>, ReactiveUI.IReactiveObject, ReactiveUI.Validation.Abstractions.IValidatableViewModel, Splat.IEnableLogger, System.ComponentModel.INotifyPropertyChanged, System.ComponentModel.INotifyPropertyChanging
+plugins can derive from TT_Lab.ViewModels.Editors.DocumentBaseViewModel
+protected TT_Lab.ViewModels.Editors.DocumentBaseViewModel.ctor()
+public bool TT_Lab.ViewModels.Editors.DocumentBaseViewModel.IsReadOnly { get; set; }
+public bool TT_Lab.ViewModels.Editors.DocumentBaseViewModel.IsVisible { get; set; }
+public ReactiveUI.Validation.Contexts.IValidationContext TT_Lab.ViewModels.Editors.DocumentBaseViewModel.ValidationContext { get; }
+public class TT_Lab.ViewModels.Editors.DocumentDataViewModel<T> : TT_Lab.ViewModels.Editors.DocumentNodeViewModel, ReactiveUI.IActivatableViewModel, ReactiveUI.IHandleObservableErrors, ReactiveUI.IReactiveNotifyPropertyChanged<ReactiveUI.IReactiveObject>, ReactiveUI.IReactiveObject, ReactiveUI.Validation.Abstractions.IValidatableViewModel, Splat.IEnableLogger, System.ComponentModel.INotifyPropertyChanged, System.ComponentModel.INotifyPropertyChanging
+plugins can derive from TT_Lab.ViewModels.Editors.DocumentDataViewModel<T>
+protected TT_Lab.ViewModels.Editors.DocumentDataViewModel.ctor(TT_Lab.ViewModels.Editors.DocumentViewModel, TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode, TT_Lab.ViewModels.Editors.DocumentNodeViewModel[])
+public T TT_Lab.ViewModels.Editors.DocumentDataViewModel.CurrentValue { get; }
+protected virtual T TT_Lab.ViewModels.Editors.DocumentDataViewModel.GetCurrentValue()
+protected override void TT_Lab.ViewModels.Editors.DocumentDataViewModel.OnActivated(System.Reactive.Disposables.CompositeDisposable)
+protected virtual void TT_Lab.ViewModels.Editors.DocumentDataViewModel.OnCurrentValueChanged()
+protected sealed override void TT_Lab.ViewModels.Editors.DocumentDataViewModel.PropertyOnChanged()
+protected virtual void TT_Lab.ViewModels.Editors.DocumentDataViewModel.SetCurrentValue(T)
+public ReactiveUI.ReactiveCommand<T, System.Reactive.Unit> TT_Lab.ViewModels.Editors.DocumentDataViewModel.SetValueCommand { get; }
+public abstract class TT_Lab.ViewModels.Editors.DocumentNodeViewModel : TT_Lab.ViewModels.Editors.DocumentBaseViewModel, ReactiveUI.IActivatableViewModel, ReactiveUI.IHandleObservableErrors, ReactiveUI.IReactiveNotifyPropertyChanged<ReactiveUI.IReactiveObject>, ReactiveUI.IReactiveObject, ReactiveUI.Validation.Abstractions.IValidatableViewModel, Splat.IEnableLogger, System.ComponentModel.INotifyPropertyChanged, System.ComponentModel.INotifyPropertyChanging
+plugins can derive from TT_Lab.ViewModels.Editors.DocumentNodeViewModel
+protected TT_Lab.ViewModels.Editors.DocumentNodeViewModel.ctor(TT_Lab.ViewModels.Editors.DocumentViewModel, TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode, TT_Lab.ViewModels.Editors.DocumentNodeViewModel[])
+public ReactiveUI.ViewModelActivator TT_Lab.ViewModels.Editors.DocumentNodeViewModel.Activator { get; }
+protected virtual void TT_Lab.ViewModels.Editors.DocumentNodeViewModel.ApplyValidationRules(System.Reactive.Disposables.CompositeDisposable)
+public string TT_Lab.ViewModels.Editors.DocumentNodeViewModel.Caption { get; set; }
+protected TT_Lab.ViewModels.Editors.DocumentViewModel TT_Lab.ViewModels.Editors.DocumentNodeViewModel.Document { get; }
+public T TT_Lab.ViewModels.Editors.DocumentNodeViewModel.GetEditorParameter<T>(string, T = null)
+public string TT_Lab.ViewModels.Editors.DocumentNodeViewModel.Hint { get; set; }
+public bool TT_Lab.ViewModels.Editors.DocumentNodeViewModel.IsCaptionVisible { get; set; }
+protected virtual void TT_Lab.ViewModels.Editors.DocumentNodeViewModel.OnActivated(System.Reactive.Disposables.CompositeDisposable)
+protected virtual void TT_Lab.ViewModels.Editors.DocumentNodeViewModel.OnClosed(System.Reactive.Disposables.CompositeDisposable)
+protected virtual void TT_Lab.ViewModels.Editors.DocumentNodeViewModel.OnDeactivated(System.Reactive.Disposables.CompositeDisposable)
+protected virtual void TT_Lab.ViewModels.Editors.DocumentNodeViewModel.OnInitialized(System.Reactive.Disposables.CompositeDisposable)
+public Avalonia.Controls.Dock TT_Lab.ViewModels.Editors.DocumentNodeViewModel.Orientation { get; set; }
+public TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode TT_Lab.ViewModels.Editors.DocumentNodeViewModel.Property { get; }
+protected virtual void TT_Lab.ViewModels.Editors.DocumentNodeViewModel.PropertyOnChanged()
+public class TT_Lab.ViewModels.Editors.DocumentViewModel : ReactiveUI.ReactiveObject, ReactiveUI.IHandleObservableErrors, ReactiveUI.IReactiveNotifyPropertyChanged<ReactiveUI.IReactiveObject>, ReactiveUI.IReactiveObject, Splat.IEnableLogger, System.ComponentModel.INotifyPropertyChanged, System.ComponentModel.INotifyPropertyChanging
+public TT_Lab.AssetData.IDocumentModel TT_Lab.ViewModels.Editors.DocumentViewModel.DocumentModel { get; }
+public TT_Lab.ViewModels.Editors.UndoHistory TT_Lab.ViewModels.Editors.DocumentViewModel.History { get; }
+public static class TT_Lab.ViewModels.Editors.EditorAttributeAppliers
+public static void TT_Lab.ViewModels.Editors.EditorAttributeAppliers.Register<TAttribute>(System.Action<TAttribute, TT_Lab.ViewModels.Editors.DocumentNodeViewModel>) where TAttribute : TT_Lab.Attributes.EditorParamWrappers.EditorParamWrapperBaseAttribute
+public static void TT_Lab.ViewModels.Editors.EditorAttributeAppliers.RegisterParameter<TAttribute>(string, System.Func<TAttribute, object>) where TAttribute : TT_Lab.Attributes.EditorParamWrappers.EditorParamWrapperBaseAttribute
+public static class TT_Lab.ViewModels.Editors.PropertyGraph.DocumentMetadataCache
+public static void TT_Lab.ViewModels.Editors.PropertyGraph.DocumentMetadataCache.Register(System.Type, bool)
+public static void TT_Lab.ViewModels.Editors.PropertyGraph.DocumentMetadataCache.Register<T>(bool = false)
+public static class TT_Lab.ViewModels.Editors.PropertyGraph.EnumMembers
+public static void TT_Lab.ViewModels.Editors.PropertyGraph.EnumMembers.Register(System.Type, string, string = null, bool? = null)
+public static class TT_Lab.ViewModels.Editors.PropertyGraph.ForeignPropertyAttributes
+public static void TT_Lab.ViewModels.Editors.PropertyGraph.ForeignPropertyAttributes.Register(System.Type, string, System.Attribute[])
+public abstract class TT_Lab.ViewModels.Editors.PropertyGraph.LinkedFieldSet<TOwner> where TOwner : class
+plugins can derive from TT_Lab.ViewModels.Editors.PropertyGraph.LinkedFieldSet<TOwner>
+protected TT_Lab.ViewModels.Editors.PropertyGraph.LinkedFieldSet.ctor()
+protected void TT_Lab.ViewModels.Editors.PropertyGraph.LinkedFieldSet.Link(string, string, TT_Lab.Attributes.IFieldChange)
+public class TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode
+public TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.AddElement()
+public event System.Action TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.Changed
+public System.Collections.Generic.List<TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode> TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.Children { get; }
+public TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.Find(string)
+public TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.FindChild(string)
+public T TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.GetValue<T>()
+public object TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.GetValue()
+public int? TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.Index { get; }
+public TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.InsertElement(int, object)
+public bool TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.IsFull { get; }
+public bool TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.IsReadOnly { get; set; }
+public TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.this[string] { get; }
+public int? TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.MaxElements { get; }
+public string TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.Name { get; }
+public TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.Parent { get; }
+public string TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.Path { get; }
+public System.Type TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.PropertyType { get; }
+public void TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.RemoveElement(TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode)
+public void TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.SetValue(object)
+public sealed class TT_Lab.ViewModels.Editors.UndoHistory
+public System.IDisposable TT_Lab.ViewModels.Editors.UndoHistory.BeginGroup(string = null)
+public interface TT_Lab.ViewModels.Interfaces.IPositionConverter
+plugins can implement TT_Lab.ViewModels.Interfaces.IPositionConverter
+public object TT_Lab.ViewModels.Interfaces.IPositionConverter.ToData(GlmSharp.vec3)
+public GlmSharp.vec3 TT_Lab.ViewModels.Interfaces.IPositionConverter.ToPosition(object)
+public interface TT_Lab.ViewModels.Interfaces.IRotationConverter
+plugins can implement TT_Lab.ViewModels.Interfaces.IRotationConverter
+public object TT_Lab.ViewModels.Interfaces.IRotationConverter.ToData(GlmSharp.quat)
+public GlmSharp.quat TT_Lab.ViewModels.Interfaces.IRotationConverter.ToRotation(object)
+public interface TT_Lab.ViewModels.Interfaces.ITransformConverter
+plugins can implement TT_Lab.ViewModels.Interfaces.ITransformConverter
+public Twinsanity.TwinsanityInterchange.Common.Matrix4 TT_Lab.ViewModels.Interfaces.ITransformConverter.ToData(GlmSharp.mat4)
+public GlmSharp.mat4 TT_Lab.ViewModels.Interfaces.ITransformConverter.ToTransform(Twinsanity.TwinsanityInterchange.Common.Matrix4)
+public interface TT_Lab.ViewModels.Interfaces.IViewportTransformTarget
+plugins can implement TT_Lab.ViewModels.Interfaces.IViewportTransformTarget
+public void TT_Lab.ViewModels.Interfaces.IViewportTransformTarget.Cancel()
+public void TT_Lab.ViewModels.Interfaces.IViewportTransformTarget.Commit()
+public void TT_Lab.ViewModels.Interfaces.IViewportTransformTarget.Preview(GlmSharp.mat4)
+public enum TT_Lab.ViewModels.Interfaces.ViewportEditMode : int
+public TT_Lab.ViewModels.Interfaces.ViewportEditMode.Instances = 0
+public TT_Lab.ViewModels.Interfaces.ViewportEditMode.Scenery = 1
+public sealed record TT_Lab.ViewModels.Interfaces.ViewportObject : System.IEquatable<TT_Lab.ViewModels.Interfaces.ViewportObject>
+public TT_Lab.ViewModels.Interfaces.ViewportObject.ctor(TT_Lab.Rendering.Objects.EditableObject, string, TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode, object = null)
+public TT_Lab.ViewModels.Interfaces.ViewportObject TT_Lab.ViewModels.Interfaces.ViewportObject.<Clone>$()
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory TT_Lab.ViewModels.Interfaces.ViewportObject.Category { get; init; }
+public void TT_Lab.ViewModels.Interfaces.ViewportObject.Deconstruct(out TT_Lab.Rendering.Objects.EditableObject, out string, out TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode, out object)
+public string TT_Lab.ViewModels.Interfaces.ViewportObject.DocumentName { get; init; }
+public System.Func<TT_Lab.Assets.LabURI, bool> TT_Lab.ViewModels.Interfaces.ViewportObject.Draws { get; init; }
+public TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode TT_Lab.ViewModels.Interfaces.ViewportObject.DuplicatedElement { get; init; }
+public bool TT_Lab.ViewModels.Interfaces.ViewportObject.Equals(TT_Lab.ViewModels.Interfaces.ViewportObject)
+public override bool TT_Lab.ViewModels.Interfaces.ViewportObject.Equals(object)
+public override int TT_Lab.ViewModels.Interfaces.ViewportObject.GetHashCode()
+public TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode TT_Lab.ViewModels.Interfaces.ViewportObject.InspectorFocus { get; init; }
+public TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode TT_Lab.ViewModels.Interfaces.ViewportObject.InspectorRoot { get; init; }
+public TT_Lab.ViewModels.Interfaces.ViewportEditMode TT_Lab.ViewModels.Interfaces.ViewportObject.Mode { get; init; }
+public TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode TT_Lab.ViewModels.Interfaces.ViewportObject.Position { get; init; }
+public TT_Lab.ViewModels.Interfaces.IPositionConverter TT_Lab.ViewModels.Interfaces.ViewportObject.PositionConverter { get; init; }
+public TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode TT_Lab.ViewModels.Interfaces.ViewportObject.Property { get; init; }
+public System.Func<bool> TT_Lab.ViewModels.Interfaces.ViewportObject.Refresh { get; init; }
+public TT_Lab.Rendering.Objects.EditableObject TT_Lab.ViewModels.Interfaces.ViewportObject.Render { get; init; }
+public System.Collections.Generic.IReadOnlyList<TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode> TT_Lab.ViewModels.Interfaces.ViewportObject.RenderDependencies { get; init; }
+public TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode TT_Lab.ViewModels.Interfaces.ViewportObject.Rotation { get; init; }
+public TT_Lab.ViewModels.Interfaces.IRotationConverter TT_Lab.ViewModels.Interfaces.ViewportObject.RotationConverter { get; init; }
+public TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode TT_Lab.ViewModels.Interfaces.ViewportObject.Scale { get; init; }
+public override string TT_Lab.ViewModels.Interfaces.ViewportObject.ToString()
+public TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode TT_Lab.ViewModels.Interfaces.ViewportObject.Transform { get; init; }
+public TT_Lab.ViewModels.Interfaces.ITransformConverter TT_Lab.ViewModels.Interfaces.ViewportObject.TransformConverter { get; init; }
+public TT_Lab.ViewModels.Interfaces.IViewportTransformTarget TT_Lab.ViewModels.Interfaces.ViewportObject.TransformTarget { get; init; }
+public object TT_Lab.ViewModels.Interfaces.ViewportObject.UserData { get; init; }
+public static bool TT_Lab.ViewModels.Interfaces.ViewportObject.op_Equality(TT_Lab.ViewModels.Interfaces.ViewportObject, TT_Lab.ViewModels.Interfaces.ViewportObject)
+public static bool TT_Lab.ViewModels.Interfaces.ViewportObject.op_Inequality(TT_Lab.ViewModels.Interfaces.ViewportObject, TT_Lab.ViewModels.Interfaces.ViewportObject)
+public enum TT_Lab.ViewModels.Interfaces.ViewportObjectCategory : int
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.AiPaths = 14
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.AiPositions = 13
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.CameraPaths = 10
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.Cameras = 9
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.Collision = 4
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.DynamicScenery = 2
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.DynamicSceneryBounds = 3
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.Instances = 7
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.Lights = 18
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.LinkHulls = 17
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.LinkedScenery = 6
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.LoadWalls = 16
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.Other = 0
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.Particles = 15
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.Paths = 12
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.Positions = 11
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.Scenery = 1
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.SceneryBounds = 19
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.Skydome = 5
+public TT_Lab.ViewModels.Interfaces.ViewportObjectCategory.Triggers = 8
+public enum TT_Lab.ViewModels.Panels.DockArea : int
+public TT_Lab.ViewModels.Panels.DockArea.Bottom = 1
+public TT_Lab.ViewModels.Panels.DockArea.Documents = 0
+public TT_Lab.ViewModels.Panels.DockArea.Side = 2
+public sealed record TT_Lab.ViewModels.Panels.DockPanelInfo : System.IEquatable<TT_Lab.ViewModels.Panels.DockPanelInfo>
+public TT_Lab.ViewModels.Panels.DockPanelInfo.ctor(string, string, TT_Lab.ViewModels.Panels.DockArea)
+public TT_Lab.ViewModels.Panels.DockPanelInfo TT_Lab.ViewModels.Panels.DockPanelInfo.<Clone>$()
+public void TT_Lab.ViewModels.Panels.DockPanelInfo.Deconstruct(out string, out string, out TT_Lab.ViewModels.Panels.DockArea)
+public TT_Lab.ViewModels.Panels.DockArea TT_Lab.ViewModels.Panels.DockPanelInfo.DefaultArea { get; init; }
+public bool TT_Lab.ViewModels.Panels.DockPanelInfo.Equals(TT_Lab.ViewModels.Panels.DockPanelInfo)
+public override bool TT_Lab.ViewModels.Panels.DockPanelInfo.Equals(object)
+public override int TT_Lab.ViewModels.Panels.DockPanelInfo.GetHashCode()
+public string TT_Lab.ViewModels.Panels.DockPanelInfo.Id { get; init; }
+public int TT_Lab.ViewModels.Panels.DockPanelInfo.Order { get; init; }
+public string TT_Lab.ViewModels.Panels.DockPanelInfo.Title { get; init; }
+public override string TT_Lab.ViewModels.Panels.DockPanelInfo.ToString()
+public static bool TT_Lab.ViewModels.Panels.DockPanelInfo.op_Equality(TT_Lab.ViewModels.Panels.DockPanelInfo, TT_Lab.ViewModels.Panels.DockPanelInfo)
+public static bool TT_Lab.ViewModels.Panels.DockPanelInfo.op_Inequality(TT_Lab.ViewModels.Panels.DockPanelInfo, TT_Lab.ViewModels.Panels.DockPanelInfo)
+public static class TT_Lab.ViewModels.Panels.DockPanels
+public static void TT_Lab.ViewModels.Panels.DockPanels.Register<TPanel>(TT_Lab.ViewModels.Panels.DockPanelInfo) where TPanel : Dock.Model.ReactiveUI.Controls.Document
+public sealed record TT_Lab.ViewModels.ResourceTree.AssetCreationContext : System.IEquatable<TT_Lab.ViewModels.ResourceTree.AssetCreationContext>
+public TT_Lab.ViewModels.ResourceTree.AssetCreationContext.ctor(TT_Lab.Assets.IAsset, TT_Lab.Assets.Folder)
+public TT_Lab.ViewModels.ResourceTree.AssetCreationContext TT_Lab.ViewModels.ResourceTree.AssetCreationContext.<Clone>$()
+public TT_Lab.Assets.IAsset TT_Lab.ViewModels.ResourceTree.AssetCreationContext.Asset { get; init; }
+public GlmSharp.vec3? TT_Lab.ViewModels.ResourceTree.AssetCreationContext.At { get; init; }
+public TT_Lab.Assets.LevelChunk TT_Lab.ViewModels.ResourceTree.AssetCreationContext.Chunk { get; init; }
+public void TT_Lab.ViewModels.ResourceTree.AssetCreationContext.Deconstruct(out TT_Lab.Assets.IAsset, out TT_Lab.Assets.Folder)
+public bool TT_Lab.ViewModels.ResourceTree.AssetCreationContext.Equals(TT_Lab.ViewModels.ResourceTree.AssetCreationContext)
+public override bool TT_Lab.ViewModels.ResourceTree.AssetCreationContext.Equals(object)
+public TT_Lab.Assets.Folder TT_Lab.ViewModels.ResourceTree.AssetCreationContext.Folder { get; init; }
+public override int TT_Lab.ViewModels.ResourceTree.AssetCreationContext.GetHashCode()
+public override string TT_Lab.ViewModels.ResourceTree.AssetCreationContext.ToString()
+public static bool TT_Lab.ViewModels.ResourceTree.AssetCreationContext.op_Equality(TT_Lab.ViewModels.ResourceTree.AssetCreationContext, TT_Lab.ViewModels.ResourceTree.AssetCreationContext)
+public static bool TT_Lab.ViewModels.ResourceTree.AssetCreationContext.op_Inequality(TT_Lab.ViewModels.ResourceTree.AssetCreationContext, TT_Lab.ViewModels.ResourceTree.AssetCreationContext)
+public static class TT_Lab.ViewModels.ResourceTree.AssetCreationEntries
+public static void TT_Lab.ViewModels.ResourceTree.AssetCreationEntries.Register(TT_Lab.ViewModels.ResourceTree.AssetCreationPlace, string, System.Type, System.Func<TT_Lab.ViewModels.ResourceTree.AssetCreationContext, System.Threading.Tasks.Task<TT_Lab.Assets.Factory.AssetCreationStatus>>)
+public static void TT_Lab.ViewModels.ResourceTree.AssetCreationEntries.Register(TT_Lab.ViewModels.ResourceTree.AssetCreationPlace, string, System.Type, System.Func<TT_Lab.ViewModels.ResourceTree.AssetCreationContext, TT_Lab.Assets.Factory.AssetCreationStatus>, int? = null)
+public enum TT_Lab.ViewModels.ResourceTree.AssetCreationPlace : int
+public TT_Lab.ViewModels.ResourceTree.AssetCreationPlace.AnyFolder = 0
+public TT_Lab.ViewModels.ResourceTree.AssetCreationPlace.Chunk = 6
+public TT_Lab.ViewModels.ResourceTree.AssetCreationPlace.ChunkInstances = 4
+public TT_Lab.ViewModels.ResourceTree.AssetCreationPlace.DefaultOnly = 5
+public TT_Lab.ViewModels.ResourceTree.AssetCreationPlace.Levels = 2
+public TT_Lab.ViewModels.ResourceTree.AssetCreationPlace.Normal = 3
+public TT_Lab.ViewModels.ResourceTree.AssetCreationPlace.ProjectAssets = 1
+public class TT_Lab.ViewModels.ResourceTree.ResourceTreeElementViewModel : Caliburn.Micro.PropertyChangedBase, Caliburn.Micro.INotifyPropertyChangedEx, System.ComponentModel.INotifyPropertyChanged
+plugins can derive from TT_Lab.ViewModels.ResourceTree.ResourceTreeElementViewModel
+public TT_Lab.ViewModels.ResourceTree.ResourceTreeElementViewModel.ctor(TT_Lab.Assets.LabURI, TT_Lab.ViewModels.ResourceTree.ResourceTreeElementViewModel = null)
+public TT_Lab.Assets.IAsset TT_Lab.ViewModels.ResourceTree.ResourceTreeElementViewModel.Asset { get; }
+public TT_Lab.ViewModels.ResourceTree.ResourceTreeElementViewModel TT_Lab.ViewModels.ResourceTree.ResourceTreeElementViewModel.Parent { get; }
+public static class TT_Lab.ViewModels.ResourceTree.ResourceTreeRows
+public static void TT_Lab.ViewModels.ResourceTree.ResourceTreeRows.Register<TAsset>(System.Func<TAsset, TT_Lab.ViewModels.ResourceTree.ResourceTreeElementViewModel, TT_Lab.ViewModels.ResourceTree.ResourceTreeElementViewModel>) where TAsset : TT_Lab.Assets.IAsset
+public sealed record TT_Lab.ViewModels.ViewportContext : System.IEquatable<TT_Lab.ViewModels.ViewportContext>
+public TT_Lab.ViewModels.ViewportContext TT_Lab.ViewModels.ViewportContext.<Clone>$()
+public bool TT_Lab.ViewModels.ViewportContext.Equals(TT_Lab.ViewModels.ViewportContext)
+public override bool TT_Lab.ViewModels.ViewportContext.Equals(object)
+public override int TT_Lab.ViewModels.ViewportContext.GetHashCode()
+public override string TT_Lab.ViewModels.ViewportContext.ToString()
+public static bool TT_Lab.ViewModels.ViewportContext.op_Equality(TT_Lab.ViewModels.ViewportContext, TT_Lab.ViewModels.ViewportContext)
+public static bool TT_Lab.ViewModels.ViewportContext.op_Inequality(TT_Lab.ViewModels.ViewportContext, TT_Lab.ViewModels.ViewportContext)
+public abstract class TT_Lab.Views.Editors.DocumentBaseView<T> : ReactiveUI.Avalonia.ReactiveUserControl<T>, Avalonia.Controls.IResourceHost, Avalonia.Controls.IResourceNode, Avalonia.Controls.ISetInheritanceParent, Avalonia.Controls.ISetLogicalParent, Avalonia.Controls.Templates.IDataTemplateHost, Avalonia.IDataContextProvider, Avalonia.INamed, Avalonia.Input.IInputElement, Avalonia.LogicalTree.ILogical, Avalonia.Styling.ISetterValue, Avalonia.Styling.IStyleHost, Avalonia.Styling.IStyleable, Avalonia.Styling.IThemeVariantHost, ReactiveUI.IActivatableView, ReactiveUI.IViewFor, ReactiveUI.IViewFor<T>, System.ComponentModel.INotifyPropertyChanged, System.ComponentModel.ISupportInitialize where T : TT_Lab.ViewModels.Editors.DocumentBaseViewModel
+plugins can derive from TT_Lab.Views.Editors.DocumentBaseView<T>
+protected TT_Lab.Views.Editors.DocumentBaseView.ctor()
+public virtual bool TT_Lab.Views.Editors.DocumentBaseView.CanBeRecycled { get; }
+protected abstract void TT_Lab.Views.Editors.DocumentBaseView.HandleActivation(System.Reactive.Disposables.CompositeDisposable)
+protected virtual bool TT_Lab.Views.Editors.DocumentBaseView.RebindsOnRecycle { get; }
