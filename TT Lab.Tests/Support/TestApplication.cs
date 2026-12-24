@@ -4,6 +4,7 @@ using ReactiveUI.Avalonia;
 using Avalonia.Headless;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Themes.Fluent;
+using Avalonia.Threading;
 using TT_Lab.Tests.Support;
 
 [assembly: AvaloniaTestApplication(typeof(TestApplication))]
@@ -15,6 +16,8 @@ namespace TT_Lab.Tests.Support;
 /// </summary>
 public class TestApplication : Application
 {
+    private static Exception? _thrownAfterTest;
+
     public override void Initialize()
     {
         DataTemplates.Add(new TT_Lab.Util.ViewLocator());
@@ -35,7 +38,29 @@ public class TestApplication : Application
         RxApp.MainThreadScheduler = mainThread;
         RxSchedulers.MainThreadScheduler = mainThread;
         Splat.Locator.CurrentMutable.RegisterViewsForViewModels(typeof(TT_Lab.App).Assembly);
+        Dispatcher.UIThread.UnhandledException += KeepWhatsThrownAfterTheTest;
         base.OnFrameworkInitializationCompleted();
+    }
+
+    // The session ends a test by running what's still queued, its result is set by then. A job throwing there (an editor's background work
+    // done once its project closed) kept the session from putting its own state back without a word: every later test had the ended one's
+    // dispatcher, no window laid out after showing and the next test that awaited hung. The next test with a project fails with it instead
+    private static void KeepWhatsThrownAfterTheTest(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        // Only while the session runs what's left, its loop taken away
+        if (!e.Dispatcher.SupportsRunLoops)
+        {
+            _thrownAfterTest ??= e.Exception;
+            e.Handled = true;
+        }
+    }
+
+    public static void ThrowWhatTheLastTestLeft()
+    {
+        if (Interlocked.Exchange(ref _thrownAfterTest, null) is { } thrown)
+        {
+            throw new InvalidOperationException($"Not this test: one before it left a job that threw once it was over: {thrown}");
+        }
     }
 
     // Skia draws so bitmaps hold their pixels and textures encode to PNG

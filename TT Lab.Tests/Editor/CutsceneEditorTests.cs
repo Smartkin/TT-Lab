@@ -115,6 +115,19 @@ public sealed class CutsceneEditorTests : IDisposable
         Assert.NotNull(editor.Playback);
     }
 
+    // Shown once its project closed too, it looked for the project's assets and threw
+    [AvaloniaFact]
+    public void ABakeDoneAfterItsEditorClosedIsntShown()
+    {
+        var (_, closed) = Open();
+        closed.Dispose();
+        var (_, open) = Open();
+        WaitForBake(open);
+
+        Assert.Null(closed.Playback);
+        open.Dispose();
+    }
+
     [AvaloniaFact]
     public void KeyingALaneKeysItsChannelsInOneStep()
     {

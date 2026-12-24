@@ -1161,6 +1161,8 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
         _timer.Stop();
         IsPlaying = false;
         _bakeTimer.Stop();
+        // A bake still running isn't shown any more: its project can be closed by the time it's done
+        _bakeVersion++;
         Music.Dispose();
         Viewport?.StopLookingThrough();
         _disposables.Dispose();

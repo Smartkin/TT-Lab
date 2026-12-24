@@ -12,7 +12,11 @@ public sealed partial class TestProject
 {
     internal ProjectTreeController Tree { get; private set; } = null!;
 
-    partial void Connecting() => CoreWiring.Connect();
+    partial void Connecting()
+    {
+        TestApplication.ThrowWhatTheLastTestLeft();
+        CoreWiring.Connect();
+    }
 
     partial void Opening(ProjectManager manager)
     {

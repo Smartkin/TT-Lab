@@ -114,6 +114,12 @@ Rules that keep them reliable:
   `Dispatcher.UIThread` between tests. A thread pool thread asking for the dispatcher afterwards (a code editor's live
   check finishing after its test) got one claiming every thread. That created Avalonia's `MediaContext` on the wrong
   dispatcher, and no later test's window was laid out after `Show()`.
+- **What an editor does in the background stops with it.** The headless session ends a test by running the jobs still
+  queued, after the test's result is set. One that throws (it looks for the closed project's assets) would leave the
+  ended test's dispatcher to every later test. `TestApplication` keeps the exception instead, and the next test with a
+  `TestProject` fails with "Not this test: one before it left a job that threw once it was over" and its stack trace.
+- **Text compared with what's always written with LF line ends gets `.ReplaceLineEndings("\n")`.** A raw string has the line
+  ends of its source file, CRLF in a checkout on Windows.
 - **Wait by polling, never with fixed delays.** Views appear and tabs close asynchronously.
 - **Render before clicking.** Clicks, `InputHitTest` and `CaptureRenderedFrame` go by what the compositor got last, and
   a commit waits until the render timer has taken the one before it. A test showing a window right after another test
