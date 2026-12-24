@@ -1,4 +1,5 @@
 using Newtonsoft.Json.Linq;
+using TT_Lab.Tests.Support;
 using TT_Lab.Util;
 
 namespace TT_Lab.ModManager.Tests;
@@ -111,8 +112,7 @@ public sealed class SettingsAndLogTests : IDisposable
         var sessions = Directory.GetFiles(logs, "modmanager_*.log").Select(Path.GetFileName).Order(StringComparer.Ordinal).ToList();
         Assert.Equal(5, sessions.Count);
         Assert.Equal(Log.SessionLogPath, Path.Combine(logs, sessions[^1]!));
-        // The session still has it open for writing, which Windows only lets readers sharing that read
-        using var reader = new StreamReader(new FileStream(Log.SessionLogPath!, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
-        Assert.Contains("The ModManager's own line", reader.ReadToEnd());
+        // The session still has it open for writing
+        Assert.Contains("The ModManager's own line", TestFiles.ReadShared(Log.SessionLogPath!));
     }
 }

@@ -19,8 +19,8 @@ namespace TT_Lab.ViewModels.Editors;
 /// </remarks>
 public sealed class UndoHistory
 {
-    // Changes of one value this close to each other, like typing or dragging, are one step
-    private static readonly TimeSpan MergeTime = TimeSpan.FromSeconds(1);
+    // Changes of one value this close to each other, like typing or dragging, are one step (tests that wait between two of them set it)
+    internal static TimeSpan MergeTime { get; set; } = TimeSpan.FromSeconds(1);
     private const int MaxEntries = 2000;
     // Steps of data replaced whole keep it twice as the bytes of its file, the oldest go first
     private const int MaxDataSteps = 20;

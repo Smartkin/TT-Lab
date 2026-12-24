@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
 using TT_Lab.AssetData;
 using TT_Lab.Tests.Commands;
 using TT_Lab.AssetData.Instance;
@@ -84,10 +83,7 @@ public sealed class ChunkTakeOutUiTests : IDisposable
         var tree = Assert.IsType<ChunkResourcesTreeViewModel>(EditorDescRegistry.GetDesc(document, resources).Construct());
         var window = new Window { Content = new ContentControl { Content = tree }, Width = 400, Height = 700 };
         window.Show();
-        for (var i = 0; i < 200 && !Rows(tree.Folders).Any(row => row.Uri == surface.URI); i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-        }
+        BlueprintEditors.WaitFor(() => Rows(tree.Folders).Any(row => row.Uri == surface.URI), "The panel never made its rows");
 
         var row = Rows(tree.Folders).Single(row => row.Uri == surface.URI);
         var delete = tree.GetMenu(row).Single(entry => entry.Header.StartsWith("Delete", StringComparison.Ordinal));

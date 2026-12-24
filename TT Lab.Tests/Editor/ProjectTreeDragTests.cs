@@ -155,10 +155,8 @@ public sealed class ProjectTreeDragTests : IDisposable
         Assert.True(cratesRow.IsTargetItem);
         window.MouseUp(over, MouseButton.Left);
         Assert.False(cratesRow.IsTargetItem);
-        for (var i = 0; i < 50 && crate.FolderInPackage != "Crates"; i++)
-        {
-            Render();
-        }
+        // The files move on the thread pool, which only renders in between gave next to no time on a busy computer
+        BlueprintEditors.WaitFor(() => cratesRow.GetInternalChildren()!.Any(child => child.Asset == crate), "The crate never got to the folder");
 
         Assert.Equal("Crates", crate.FolderInPackage);
         Assert.Equal(["Move"], asked);

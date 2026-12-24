@@ -202,7 +202,7 @@ public sealed class ImportExportCommandsTests(LoadedEditorPlugin plugin) : IDisp
 
         file = WriteFile("Replacement.txt", "Behind the crate");
         (await ItemOf(row, "Replace from file..."))!.Command!.Execute(null);
-        await WaitUntil(() => File.ReadAllText(note.FullDataPath).Contains("Behind the crate"));
+        await WaitUntil(() => TestFiles.ReadShared(note.FullDataPath).Contains("Behind the crate"));
         Assert.Equal("Behind the crate", TextOf(note));
 
         string? suggested = null;
@@ -214,10 +214,9 @@ public sealed class ImportExportCommandsTests(LoadedEditorPlugin plugin) : IDisp
             return Task.FromResult<string?>(exported);
         };
         (await ItemOf(row, "Export as..."))!.Command!.Execute(null);
-        // The test plugin's exporter makes the file before it writes it
-        await WaitUntil(() => File.Exists(exported) && new FileInfo(exported).Length == "Behind the crate".Length);
+        // The test plugin's exporter makes the file before it writes it, and still has it open once its text is there
+        await WaitUntil(() => TestFiles.ReadShared(exported) == "Behind the crate");
         Assert.Equal("Note.txt", suggested);
-        Assert.Equal("Behind the crate", File.ReadAllText(exported));
     }
 
     // In a chunk's inspector the header's asset is the chunk's view of what it shares, which is never saved as itself: the file replaces the

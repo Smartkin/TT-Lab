@@ -263,7 +263,7 @@ public sealed class FindUsagesTests : IDisposable
             Assert.Equal(new Dictionary<string, string[]> { [saved.URI.ToString()] = ["WATER_SPLASH", "1"], [now.URI.ToString()] = ["SPLASH"] }, Shown());
 
             document.Save();
-            await WaitUntil(() => File.ReadAllText(saved.FullDataPath).Contains("system = SPLASH"));
+            await WaitUntil(() => TestFiles.ReadShared(saved.FullDataPath).Contains("system = SPLASH"));
             await _panel.RefreshAsync();
             Assert.Equal(new Dictionary<string, string[]> { [saved.URI.ToString()] = ["SPLASH"], [now.URI.ToString()] = ["SPLASH"], [later.URI.ToString()] = ["2"] }, Shown());
         }
@@ -361,7 +361,7 @@ public sealed class FindUsagesTests : IDisposable
         document.PropertyGraph.Find("Root.AssetData.ParticleSystems")!.InsertElement(0, new ParticleSystem { Name = "FIRST" });
         document.PropertyGraph.Find("Root.AssetData.ParticleSystems[2].Name")!.SetValue("SPLASH");
         document.Save();
-        await WaitUntil(() => File.ReadAllText(saved.FullDataPath).Contains("system = SPLASH"));
+        await WaitUntil(() => TestFiles.ReadShared(saved.FullDataPath).Contains("system = SPLASH"));
         document.PropertyGraph.Find("Root.AssetData.ParticleSystems[2].GenRate")!.SetValue((Int16)5);
         Discard(document, particles);
         await _panel.RefreshAsync();

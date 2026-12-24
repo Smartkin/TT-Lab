@@ -63,6 +63,7 @@ public class TestApplication : Application
         }
     }
 
-    // Skia draws so bitmaps hold their pixels and textures encode to PNG
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<TestApplication>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseReactiveUI();
+    // Skia draws so bitmaps hold their pixels and textures encode to PNG. Inter is the font TT Lab brings (Program): without it the tests'
+    // text was as wide as the system's font, and what fits here was trimmed on Ubuntu's
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<TestApplication>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).WithInterFont().UseReactiveUI();
 }

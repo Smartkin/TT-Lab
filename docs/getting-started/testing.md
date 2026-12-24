@@ -120,6 +120,10 @@ Rules that keep them reliable:
   `TestProject` fails with "Not this test: one before it left a job that threw once it was over" and its stack trace.
 - **Text compared with what's always written with LF line ends gets `.ReplaceLineEndings("\n")`.** A raw string has the line
   ends of its source file, CRLF in a checkout on Windows.
+- **A file something may still be writing is read with `TestFiles.ReadShared`.** On Windows `File.ReadAllText` throws while
+  the file is being written, and what writes it throws while a polling test reads it.
+- **Every test application registers Inter (`WithInterFont`), the font the apps bring.** Without it text is as wide as the
+  system's own font, which differs between computers and CI's runners.
 - **Wait by polling, never with fixed delays.** Views appear and tabs close asynchronously.
 - **Render before clicking.** Clicks, `InputHitTest` and `CaptureRenderedFrame` go by what the compositor got last, and
   a commit waits until the render timer has taken the one before it. A test showing a window right after another test

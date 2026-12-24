@@ -33,6 +33,7 @@ public sealed class EditorSavingTests : IDisposable
     private readonly Folder _folder;
     // The windows the editors are shown in
     private readonly List<Window> _windows = [];
+    private readonly TimeSpan _mergeTime = UndoHistory.MergeTime;
 
     public EditorSavingTests()
     {
@@ -41,7 +42,11 @@ public sealed class EditorSavingTests : IDisposable
         _folder = _project.GetFolder(package, "Code");
     }
 
-    public void Dispose() => _project.Dispose();
+    public void Dispose()
+    {
+        UndoHistory.MergeTime = _mergeTime;
+        _project.Dispose();
+    }
 
     private T Create<T>(string name, Func<IAsset, AssetCreationStatus> dataCreator) where T : IAsset
     {
@@ -381,6 +386,8 @@ public sealed class EditorSavingTests : IDisposable
     [AvaloniaFact]
     public async Task HistoryPanelKeepsItsRowsWhileTyping()
     {
+        // The tab's first layout between two changes took over the second they're one step within on one slow core
+        UndoHistory.MergeTime = TimeSpan.FromMinutes(1);
         var crash = CreateGameObject("Crash");
         var resources = new ResourcesEditorsViewModel();
         var history = new HistoryViewModel(new ScenesEditorsViewModel(), resources);
