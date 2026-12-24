@@ -41,7 +41,8 @@ Editor side: `TT Lab/ViewModels/Usages/` (the Usages panel), `TT Lab/ViewModels/
 | Command packs | A game object's commands, a chunk's own values of them | the `object-pack` extractor |
 | Prefabs, build profiles | A prefab's data, a profile's `ExcludedChunks` | the `prefab` and `profile` extractors |
 
-`IAsset.References` is a superset worked out of the data, kept in the metadata; it's not what the index or the features below go by.
+`IAsset.References` is worked out of the data's `LabURI` members (only in `[ReferencesAssets]` types) and kept in the metadata; it's not
+what the index or the features below go by.
 
 ## The link index
 
@@ -115,7 +116,8 @@ project's index once ready, else one started for the project that keeps no file,
 
 An extractor implements [`ILinkExtractor`](../../TT%20Lab.Core/Project/Links/LinkExtractor.cs) (`Reads(holder)`,
 `Extract(holder, sink)`, `Locate(holder)`, and optionally `FileHolders`, `SourceKinds`, `ResolveName`, `NamesOf`) and is registered with
-`LinkExtractors.Register(kind, extractor)`; a kind registered again takes the last extractor. `Extract` reports to a `LinkSink`
+`LinkExtractors.Register(kind, extractor)`. A plugin's kind starts with its ID and a `/` (`smartkin.notes/links`), and a kind TT Lab or
+another plugin has is refused with a warning naming both. `Extract` reports to a `LinkSink`
 (`Link(uri)`, `Link(uri, kind)`, `Name`, `File(path)` for every file it reads, `Partial()`, `Value`).
 
 Data kept as JSON the default way needs no extractor: the `data` extractor finds its links. A data format of its own (a plugin's) needs
@@ -300,9 +302,10 @@ exactly what the link index finds linking to the deleted assets (`ProjectLinks.H
   doesn't walk. Declined, nothing is deleted. With `unlessNamed` (what cleans up on its own, like Blender's unused materials), an asset
   something still names is kept without asking.
 
-Placeholders are boat guy (`MiscUtils.BoatGuyPath`) for textures and the matching kinds for others (`PlaceholderAssets`). What closing the
-editors saved is planned again before anything's deleted; the index failing says why and deletes nothing. Chunks' own values linking to a
-deleted asset are fixed the same way (`LevelChunk.FixOverrideValues`).
+Only game objects, materials and textures have placeholders (`PlaceholderAssets`; a texture's is boat guy, `MiscUtils.BoatGuyPath`): a
+link to another kind that would need one keeps the asset from being deleted ("there is no placeholder ... that could replace it"). What
+closing the editors saved is planned again before anything's deleted; the index failing says why and deletes nothing. Chunks' own values
+linking to a deleted asset are fixed the same way (`LevelChunk.FixOverrideValues`).
 
 ## Names are plain ASCII
 

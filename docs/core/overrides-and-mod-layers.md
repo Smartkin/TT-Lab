@@ -79,7 +79,8 @@ applying keeps them sorted by key). Today: `LevelChunk.ChunkResources` and `Item
 unordered), `TriggerData.Instances`, `ObjectInstanceData.Instances`, `GameObjectData.GraphsWithoutStarter` (by URI),
 `ChunkLinksData.Links` (by `Path`) and the blueprint layout's lists. A keyed list is diffed that way only while it's the list below with
 some elements taken out and others appended and every element has a key of its own; otherwise, like every other list, it goes element by
-element while it's as long. Mark a new list `[OverrideList]` when two layers may both add to it.
+element while it's as long and is one value (the whole list set) when it isn't. Mark a new list `[OverrideList]` when two layers may both
+add to it.
 
 Links and objects of another `$type` are one value. Values compare by their text (`JsonValues.Same`), because Newtonsoft's `DeepEquals`
 takes a serializer's float and the double of its text for different values. `ListRules` finds a list's attribute by walking Newtonsoft's
@@ -187,7 +188,8 @@ lock. A file left with nothing is deleted. An entry or addition outside its chun
 
 1. Diffs the asset and its JSON data against `OverrideStore.Baseline` (the override's own data values are kept while the data isn't saved).
 2. Data that isn't JSON is written to a temporary file and kept as the override's data file (`<Name><DataExt>` next to it) only when its
-   bytes aren't the ones below; saving JSON data drops a replacement.
+   bytes aren't the ones below (a replacement the override has already stays whatever its bytes: Blender edits through one,
+   `EnsureReplacement`); saving JSON data drops a replacement.
 3. Writes the override only when the file hasn't that text already, and deletes it (with the folders that leaves empty) once it changes
    nothing.
 4. Records the stamps (`AssetFileStamps`), refreshes the store and tells `LayerChanged` and the link index.
@@ -195,13 +197,13 @@ lock. A file left with nothing is deleted. An entry or addition outside its chun
 An asset the game's package has no files of (new or missing), and data whose data below is missing, are refused naming them
 (`ReadOnlyPackageException`). `LevelChunk.Save` refuses a new resource of a game's package before the chunk is written
 (`OverrideWriter.CheckHasFiles`). `OverrideWriter.SaveEdited(asset, document, data)` writes an override from an edited package document,
-for Replace everywhere and moves.
+for Replace everywhere and for the placeholder materials deleting gives a game's model file.
 
 ## The write guard
 
 [`WriteGuard`](../../TT%20Lab.Core/Assets/Overrides/WriteGuard.cs) is the backstop of the game's packages being read-only: everything that
-writes, replaces, deletes or makes files and folders under the project's assets *besides an asset's own save* checks the path first
-(`WriteGuard.Check(fullPath)`, `CheckReadOnly`).
+writes, replaces, deletes or makes files and folders under the project's assets or its `mods` folder checks the path first
+(`WriteGuard.Check(fullPath)`; `CheckReadOnly`, which records nothing, for folders and an asset's own save, which watches its files itself).
 
 - Under a read-only package it's refused with a `ReadOnlyPackageException` naming the file and the package, unless the flow is unpacking
   the game's packages (`RetailWrites.AllowAll`); the mods folder and a composed project's files are refused even then
@@ -266,7 +268,8 @@ value in the hint. *Revert to retail* (`Commands/LayerCommands`) puts a value ba
 - **IDs** of new instances are the lowest free among what the chunk owns, taken-out ones included ([IDs](ids.md#ids-of-new-assets)).
 - **Taking out.** Deleting a game's chunk's layout instance takes it out of the chunk
   ([`ChunkTakeOut.TakeOutAsync`](../../TT%20Lab.Core/Assets/ChunkTakeOut.cs)): the chunk's override stops listing it, and what linked to
-  it is fixed like deleting fixes it, through the holders' overrides. The element stays in the chunk's file marked `TakenOut`.
+  it is fixed like deleting fixes it, through the holders' overrides. It stays an asset of the chunk, its element still in the game's
+  chunk file and its ID taken (a chunk's file the project writes marks such elements `"TakenOut": true`).
 - **Collision surfaces stay.** The default chunk's collision surfaces are never taken out (`ChunkTakeOut.WhyStays`): the game finds them
   by their IDs, which must go without gaps.
 - **Putting back.** `ChunkTakeOut.PutBackAsync` puts a taken-out instance back where the game has it: before the first of what the layers

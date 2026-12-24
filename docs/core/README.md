@@ -11,10 +11,10 @@ you need.
 | | |
 |---|---|
 | Project | [`TT Lab.Core/TT Lab.Core.csproj`](../../TT%20Lab.Core/TT%20Lab.Core.csproj), assembly `TT Lab.Core`, root namespace `TT_Lab` |
-| Target | .NET 8, latest C#, nullable enabled, unsafe allowed, no implicit usings |
+| Target | .NET 8, C# 12 (the framework's default), nullable enabled, unsafe allowed, no implicit usings |
 | References | [TwinTech](../twintech/README.md) (the game's formats), Newtonsoft.Json, GlmSharp, geometry3Sharp, SharpHash, SkiaSharp, System.Reactive, System.Text.Json, Microsoft.Msagl. Never a UI framework |
 | Used by | `TT Lab`, `TT Lab.ModManager`, `TT Lab.Pc`, `TT Lab.Converter`, `Twinsanity Command Interface` and their test projects |
-| Internals | Visible to TT Lab, the ModManager, the PC projects and every test project (`InternalsVisibleTo` in the `.csproj`). Most types are `internal`; the public surface is the plugin API |
+| Internals | Visible to TT Lab, the ModManager, the PC projects, the Command Interface and every test project (`InternalsVisibleTo` in the `.csproj`). Most types are `internal`; the public surface is the plugin API |
 
 The files keep the namespaces they had when they lived in TT Lab: `TT Lab.Core/Project/Project.cs` is `TT_Lab.Project.Project`,
 `TT Lab.Core/Assets/SerializableAsset.cs` is `TT_Lab.Assets.SerializableAsset`. A XAML view in TT Lab that names a core type has to map

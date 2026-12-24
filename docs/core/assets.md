@@ -131,8 +131,9 @@ them out.
 | `IsRelated`, `IsOwnOrDependency`, `IsSameVersion` | Package relations |
 
 What a build looks up here while it writes a chunk or a global file is what the build cache records that output depending on
-(`RecordAccessedAssets`, an `AsyncLocal` flowing into the tasks it starts). Look up what an output is made of through these lookups,
-never through a list kept on the side, or builds go stale ([build cache](building.md)).
+(`RecordAccessedAssets`, an `AsyncLocal` flowing into the tasks it starts). Look up what an output is made of through the lookups that
+give assets or data (the URI lists, `GetAllAssetUrisOf`, aren't recorded), never through a list kept on the side, or builds go stale
+([build cache](building.md)).
 
 Assets come and go only through TT Lab (opening, creating, deleting, moving). A plugin never adds or removes any.
 
@@ -161,9 +162,10 @@ Callers use `asset.GetData<T>()`.
   index.
 - **A format of its own.** A type that overrides `LoadInternal` and `SaveInternal` (textures as PNGs, models as `.tlm` files, behaviours
   as script text) is replaced whole by an override layer, and its links need a link extractor ([link index](links-and-references.md)).
-- **Newtonsoft-made data.** Data Newtonsoft creates by itself (inside a list, a chunk view, a raw item) needs a parameterless constructor
-  marked `[JsonConstructor]` passing a null owner, which it gets when its asset loads it. Data only ever made by its asset (`new XData(this)`)
-  needs only the `XData(IAsset owner) : base(owner)` constructor.
+- **Constructors.** Data is made with its `XData(IAsset owner) : base(owner)` constructor, which must be **public**: chunk views, copies
+  (`CopyFor`), prefabs and the override store make data with `Activator.CreateInstance(type, asset)`, which only finds public constructors.
+  Only data kept inside another data's JSON (a camera's `Trigger`, a `TriggerData`) is made by Newtonsoft itself, and needs a parameterless
+  constructor marked `[JsonConstructor]` passing a null owner.
 - **Import and export.** `Import(package, variant, layoutId)` fills the data from the game's item (`GetTwinItem<ITwinX>()`, set by the
   constructor taking the item), `Export(ITwinItemFactory)` makes the game's item. `ResolveChunkResources(factory, section, id, layoutId)`
   puts the item and what it needs into the chunk being built.
@@ -226,7 +228,7 @@ flowchart TD
     E -- no --> F["WriteGuard check,<br/>data file, then &lt;Name&gt;.json"]
 ```
 
-After writing it records the file's stamp (`AssetFileStamps`, so hot reload doesn't take TT Lab's write for another program's) and tells
+After writing the data it records the data file's stamp (`AssetFileStamps`, so hot reload doesn't take TT Lab's write for another program's) and tells
 the link index (`LinkIndex.Saved`, `LinkIndex.Written`). `FixReferences` works `References` out again from the data. `ReadSaved()` reads
 the metadata file back into the asset (discarding an editor's changes).
 
@@ -312,14 +314,18 @@ asset types through the plugin API instead ([plugins](plugins.md), [`Plugins/REA
    isn't JSON. See [`Assets/Graphics/Skydome.cs`](../../TT%20Lab.Core/Assets/Graphics/Skydome.cs) (`DataExt => ".tlm"`,
    `[SupportsViewport]`, and `SetIdFromDataHash`/`KeepsRetailId` because skies are graphics whose IDs are
    [made of their data](ids.md#graphics-ids)).
-2. **The data class**, `AssetData/<Category>/XData.cs`, deriving from `AbstractAssetData`: an `XData(IAsset)` constructor, one taking
-   the game's item (`SetTwinItem`), `Import(...)` reading `GetTwinItem<ITwinX>()`, `Export(ITwinItemFactory)`, `Dispose(bool)`, and a
-   `[JsonConstructor]` parameterless constructor passing a null owner if Newtonsoft ever makes it on its own. Mark it
-   `[ReferencesAssets]` when it holds `LabURI`s and give links whose placeholder wouldn't make sense an `[OnReferenceDeleted]` policy. See
-   [`AssetData/Graphics/SkydomeData.cs`](../../TT%20Lab.Core/AssetData/Graphics/SkydomeData.cs) (which overrides `LoadInternal` and
-   `SaveInternal` for its model file).
+2. **The data class**, `AssetData/<Category>/XData.cs`, deriving from `AbstractAssetData` and named after the asset class (`X` →
+   `XData`; a name ending in `s` may drop it, `Particles` → `ParticleData`): `AssetFiles.DataTypeOf` finds a type's data class by that name
+   in TT Lab.Core, and the override store, chunk overrides and data hashes go by it. It needs a public `XData(IAsset)` constructor, one
+   taking the game's item (`SetTwinItem`), `Import(...)` reading `GetTwinItem<ITwinX>()`, `Export(ITwinItemFactory)` and `Dispose(bool)`;
+   a `[JsonConstructor]` parameterless one only when it's kept inside another data's JSON ([constructors](#data-abstractassetdata)). Mark
+   it `[ReferencesAssets]` when it holds `LabURI`s. Only game objects, materials and textures have placeholders (`PlaceholderAssets`): a
+   link to another kind under the default policy keeps what it links to from being deleted, so give it `[OnReferenceDeleted(Clear)]` or
+   `Remove`. See [`AssetData/Graphics/SkydomeData.cs`](../../TT%20Lab.Core/AssetData/Graphics/SkydomeData.cs) (which overrides
+   `LoadInternal` and `SaveInternal` for its model file).
 3. **A resolver** in `AssetResolvers/`, deriving from `AssetResolver<ITwinX>`, whose `CreateAsset` makes the asset (named with
-   `RetailNames.Of` when TwinTech's `DefaultHashes` has names for the kind), and the chunk resolver that calls it. See
+   `RetailNames.Of` when TwinTech's `DefaultHashes` has names for the kind) and which implements the abstract `CreateAssetsFromChunk` (a
+   resolver only called per item through `CreateAssetFromId`, like the sky's, throws there), and the chunk resolver that calls it. See
    [`AssetResolvers/SkydomeResolver.cs`](../../TT%20Lab.Core/AssetResolvers/SkydomeResolver.cs), made in `Project.UnpackAssets` and
    handed to `SceneryChunkResolver`. Override `IdentityOf`/`GetTwinItemHash` to say when two chunks' items are the same asset.
 4. **A factory method** in [`ITwinItemFactory`](../../TT%20Lab.Core/Assets/Factory/ITwinItemFactory.cs) and

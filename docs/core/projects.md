@@ -32,7 +32,7 @@ current directory. Read it before you change anything `Project` or `ProjectManag
 
 | Path in the project folder | What it is |
 |---|---|
-| `<Name>.tson` | The project file: `UUID`, `Name`, `Path` (the folder it was made in), `DiscContentPathPS2`/`DiscContentPathXbox`, `LastModified`, `Version`, `LegacyMode`, `Releases`, `Mods`, `Plugins` |
+| `<Name>.tson` | The project file: `UUID`, `Name`, `Path` (the folder the project's folder was made in), `DiscContentPathPS2`/`DiscContentPathXbox`, `LastModified`, `Version`, `LegacyMode`, `Releases`, `Mods`, `Plugins` |
 | `assets/Global PS2/`, `assets/PS2/`, `assets/Global XBOX/`, `assets/XBOX/` | The game's packages, unpacked from the discs. Read-only outside legacy mode. Each has a `retail.manifest` |
 | `assets/<Name>/` | The project's own package: its new assets, its overrides of the game's and mods' assets, what it adds to the game's chunks |
 | `assets/<other>/` | Packages the user made |
@@ -301,7 +301,7 @@ lets a chunk be saved while a build runs (`BuildDirectoryTests`).
 
 ## Rules and pitfalls
 
-- **Use `ProjectPath`**, not `Path`/`Name`: a moved project's `Path` is the folder it was made in.
+- **Use `ProjectPath`**, not `Path`/`Name`: a project cloned under another folder name isn't at `Path/Name`.
 - **`Import` reads metadata only** and never touches the current directory (see [Unpacking](#unpacking-a-disc)).
 - **Bump `RetailUnpack.FormatVersion`** when you change what unpacking writes.
 - **Keep the Xbox files' order**: the first chunk an item is found in gets its asset.

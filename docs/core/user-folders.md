@@ -87,8 +87,9 @@ as an exclusive `flock`.
 - The file stays after it's let go of: deleting it would let a process still waiting on the old file and another making a new one both
   hold the lock.
 
-Users: the ModManager's mod store and its cache of releases (`Mods/Install/ModStore`, `RetailCache`) and the plugins' consents
-(`Plugins/PluginConsentStore`).
+Users: the ModManager's mod store and its cache of releases (`Mods/Install/ModStore`, `RetailCache`), the plugins' files and consents
+(`Plugins/PluginsFile`, `CarriedParts`, `PluginConsentStore`), the tools' installer (`Tools/Install/ToolsInstaller`) and the engine tools
+(`Tools/Engine`).
 
 ## Hard links and disc staging
 
