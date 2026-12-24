@@ -42,8 +42,8 @@ public sealed class FakeEngine : IDisposable
 
     // engine/agentlab.json of two commands at free indexes (a packed word with an unread field and an unread word; a field and a word referring
     // to an object and a particle system), the game's deleted command 0 taken under its old name, a condition at a free index and the game's
-    // deleted condition 15 referring to an object
-    public const string AgentLabAdditions = """
+    // deleted condition 15 referring to an object. Of LF line ends like the engine's sources, a checkout on Windows can have others
+    public static readonly string AgentLabAdditions = """
         {
           // Engine-added commands and conditions (AgentLabDefsPS2.json's format)
           "CommandMap": {
@@ -64,7 +64,7 @@ public sealed class FakeEngine : IDisposable
             "15": { "Name": "SeesObject", "Parameter": "objectId", "ParameterReference": { "Kind": "object" }, "Description": "objectId: the object seen" }
           }
         }
-        """;
+        """.ReplaceLineEndings("\n");
 
     public const string LockText = "# A made-up lock\nninja==1.13.2 \\\n    --hash=sha256:09de9ab04f7352f51570c73fd4913acb1e6c24be0a72cd8b80243d4d3ed04925\n";
 

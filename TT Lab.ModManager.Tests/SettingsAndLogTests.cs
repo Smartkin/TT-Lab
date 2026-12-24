@@ -111,6 +111,8 @@ public sealed class SettingsAndLogTests : IDisposable
         var sessions = Directory.GetFiles(logs, "modmanager_*.log").Select(Path.GetFileName).Order(StringComparer.Ordinal).ToList();
         Assert.Equal(5, sessions.Count);
         Assert.Equal(Log.SessionLogPath, Path.Combine(logs, sessions[^1]!));
-        Assert.Contains("The ModManager's own line", File.ReadAllText(Log.SessionLogPath!));
+        // The session still has it open for writing, which Windows only lets readers sharing that read
+        using var reader = new StreamReader(new FileStream(Log.SessionLogPath!, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+        Assert.Contains("The ModManager's own line", reader.ReadToEnd());
     }
 }

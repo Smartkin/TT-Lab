@@ -77,7 +77,7 @@ public sealed class EngineToolsTests
     [Fact]
     public void PinsReadTheirFormatAndRefuseOthers()
     {
-        const string json = """
+        var json = """
             {
               "Format": 1,
               "Decomp": { "Repository": "a/b", "Commit": "0123456789abcdef0123456789abcdef01234567", "TreeSha256": "x", "ContractVersion": 1, "Files": 2, "Bytes": 3 },
@@ -87,7 +87,7 @@ public sealed class EngineToolsTests
               "Python": { "Version": "3.14.6" },
               "Requirements": { "Lock": "decomp-requirements.lock", "Sha256": "s", "RequirementsSha256": "r" }
             }
-            """;
+            """.ReplaceLineEndings("\n");
 
         var pins = EnginePins.Parse(json, "a\r\nb\r\n");
 

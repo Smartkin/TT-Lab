@@ -385,7 +385,7 @@ public abstract class SerializableAsset : IAsset
     private protected static string InProjectFolder(string path)
     {
         var project = ProjectContext.Current!;
-        return project.IsComposed && Path.IsPathFullyQualified(path) ? path : $"{project.ProjectPath}/{path}";
+        return project.IsComposed && Path.IsPathFullyQualified(path) ? path : $"{project.ProjectPath}{Path.DirectorySeparatorChar}{path}";
     }
 
     /// <summary>

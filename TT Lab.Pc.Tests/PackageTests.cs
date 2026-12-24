@@ -121,7 +121,8 @@ public sealed class PackageTests : IDisposable
     [Fact]
     public void ThePathsAreTheSameWhateverTheCase()
     {
-        _project.AddTexture("shell", 0x2, 0xFF00FF00);
+        // In a folder of its own: Windows has one file of both names
+        _project.AddTexture("shell", 0x2, 0xFF00FF00, folder: "Sea");
         var paths = _project.Saved().Entries.Keys.ToList();
         Assert.Equal(paths.Count, paths.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.Equal(2, paths.Count(path => path.StartsWith("Texture/", StringComparison.Ordinal)));

@@ -22,7 +22,7 @@ namespace TT_Lab.Tests.Tools;
 [Collection(ProjectCollection.Name)]
 public sealed class EngineAgentLabTests
 {
-    private const string Additions = FakeEngine.AgentLabAdditions;
+    private static readonly string Additions = FakeEngine.AgentLabAdditions;
 
     private const string Script =
         "[StartFrom(State_0)]\n" +
