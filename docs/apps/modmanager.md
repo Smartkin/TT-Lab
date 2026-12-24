@@ -34,9 +34,10 @@ window closes.
 
 ### The self-test
 
-`--self-test` checks, one line per check, exit 0 or 1, that on this machine:
+`--self-test` (anywhere among the arguments) checks, one line per check, exit 0 when every check passes and 1 otherwise,
+that on this machine:
 
-- every assembly TT Lab.Core and TwinTech reference loads (a publish once lacked the core's packages, see
+- every assembly TT Lab.Core and TwinTech reference loads (a publish can lack the core's packages, see
   `Publish.targets` in [README.md](README.md#how-theyre-built));
 - SkiaSharp encodes a PNG and HarfBuzzSharp shapes text (the native libraries Avalonia draws with);
 - PS2ImageMaker writes a tiny PS2 ISO and `XboxImageMaker` an XDVDFS image, both read back through `DiscSource`;

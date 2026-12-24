@@ -185,7 +185,7 @@ doesn't read what an older major made). Warnings: an Xbox disc (engine changes a
 
 ## Installing
 
-`ModInstaller.RunAsync(ModInstallRequest, progress, ct)` runs on a thread of its own. A `ModInstallRequest` has the
+`ModInstaller.RunAsync(ModInstallRequest, progress, ct)` runs on the task pool (`Task.Run`). A `ModInstallRequest` has the
 `Plan`, the `Disc` (an image or a folder), the `Target` (an `ImageTarget` by default), the `Output`, the ModManager's
 `DataFolder` and the `Consents` for carried plugins.
 

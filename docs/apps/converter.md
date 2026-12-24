@@ -37,10 +37,12 @@ tt-lab-converter --input <image|folder|project> --output <folder>
 ```
 
 Progress goes to standard output (`ProgressLines`: a line every 5 percent of a step), errors to standard error. Exit codes:
-0 complete, 1 failed, 2 bad arguments.
+0 complete, 1 failed (a step failed, the conversion couldn't start, or Ctrl+C cancelled it), 2 bad arguments (an unknown
+option, a missing `--input` or `--output`, or every step left out). `--help` (or `-h`) prints the usage and exits 0.
 
-`--self-test` checks the assemblies the core and TwinTech reference, SkiaSharp encoding a PNG, a WAV written and read back
-through its headers, and that twinpss is found (a version without `--export` is a note: CI fetches the last release).
+`--self-test` (exit 0 when every check passes, 1 otherwise) checks the assemblies the core and TwinTech reference,
+SkiaSharp encoding a PNG, a WAV written and read back through its headers, and that twinpss is found (a version without
+`--export` is a note: CI fetches the last release).
 
 ## The conversion
 
@@ -148,11 +150,11 @@ headless export: no window or audio device, a stream per dub in the PSS's order,
 - twinpss is found by `--twinpss`, `TT_LAB_TWINPSS` or `ExternalTools` (`tools/twinpss/` next to the converter), and
   checked with `--help` under a time limit first: older versions never read their arguments and open a window. One that
   can't start (a library it's linked to missing) is reported with what it said.
-- A few run at a time (x264 takes every core it gets). Each writes to `.partial` and is moved into place once it exits 0
-  having written it; it's killed on cancel.
-- A run that ends with anything but 0, or the exit code 1 twinpss explains itself with, is tried again up to 3 times:
-  encoders crash on machines that are unstable under load. twinpss checks every write, so a full disk is an error and no
-  file, never a finished but broken MP4.
+- A few run at a time, a quarter of the processors and 1 to 3 (x264 takes every core it gets). Each writes to `.partial`
+  and is moved into place once it exits 0 having written it; it's killed on cancel.
+- A run that ends with an exit code other than 0 or 1 (1 is twinpss refusing the video, with its reason) is taken for a
+  crash and tried again, 3 tries in all: encoders crash on machines that are unstable under load. twinpss checks every
+  write, so a full disk is an error and no file, never a finished but broken MP4.
 - What keeps twinpss from running fails this step alone, and the manifest says so.
 
 The dubs' order is the game's language order (English, French, German, Spanish, Italian), which `PC_FORMAT.md` states.

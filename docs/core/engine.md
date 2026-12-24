@@ -57,8 +57,8 @@ Everything an engine build needs is pinned, embedded in TT Lab.Core (logical nam
 `TT_Lab.Tools.Engine.engine-pins.json` and `TT_Lab.Tools.Engine.decomp-requirements.lock`) and also read by
 `scripts/fetch_tools.py` and `scripts/update_pins.py`:
 
-- the decomp's **commit** of its `tt-lab-cutscenes` branch, with its tree hash, file count and bytes, and its
-  development build **contract version** (1); `KnownCommits` keeps earlier pins, newest first;
+- the decomp's **commit** (`update_pins.py` pins the clone's `tt-lab` branch unless told another), with its tree hash,
+  file count and bytes, and its development build **contract version** (1); `KnownCommits` keeps earlier pins, newest first;
 - **ps2dev** v2.0.0 (the toolchain) and **uv** 0.13.1, each as both systems' archives by size and SHA-256;
 - an exact **Python** version;
 - the **lock** of that commit's `requirements.txt` (`uv pip compile --universal --generate-hashes`: splat64, spimdisasm,
@@ -432,7 +432,7 @@ rule; a watcher of the AgentLab additions alone watches only the folder's root.
 `TT Lab.Core.Tests/Tools`: `EngineToolsTests`, `EngineProcessesTests` (real processes), `EngineToolsOnlineTests` (only
 with `TT_LAB_ONLINE_TESTS=1`), `EngineFolderTests`, `EngineBuildTests` (the parser on made-up GCC 15 and ld output),
 `EngineAgentLabTests`, `EngineModTests`, `EnginePlayTests`, `EngineWatcherTests`, `SourcePatchTests` (and `git apply`
-when git is there; the line diff checked minimal against an LCS on random pairs), `IgnoreRulesTests`.
+when git is there; the line diff checked minimal against an LCS on random pairs), `IgnoreRulesTests` (in the same file).
 `TT Lab.Core.Tests/Build`: `EngineDefinitionsBuildTests`, `EngineImageTests`. `TT Lab.Tests`: `Tools/EngineEditorTests`,
 `Editor/EngineCodeEditorTests`, `Editor/LogLinkTests`. `scripts/tests`: `test_fetch_tools.py`, `test_update_pins.py`.
 

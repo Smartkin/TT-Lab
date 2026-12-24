@@ -137,7 +137,7 @@ A patch is a file from the internet, so applying it checks everything and stream
 used, the target hashed as it's written):
 
 - a patch made for another source (length and SHA-256), and a target of another SHA-256;
-- lengths past 64 MB, negative or impossible block lengths (a block can't be bigger than twice the files plus 1 MB),
+- lengths past 64 MB, negative or impossible block lengths (none past twice the 64 MB limit plus 1 MB),
   a seekable stream whose length isn't the header's (refused before anything is allocated);
 - a patch cut short or with bytes after its blocks; blocks that aren't Brotli, or have less or more than the patch uses;
 - negative counts, writes past the target, reads and seeks outside the source, more triples than the target's bytes
@@ -173,7 +173,7 @@ Kinds of components:
   then `Check`ed before it's swapped in. Up to date while its marker has its ID, pin and hash. An asset of none means no
   build for this system.
 - **`TwinstudioComponent`** (`Music`, `Video`): asks GitHub's API for twinstudio's latest release, takes the asset's
-  size and its `sha256:` digest (a release without a digest is refused), uses the release's tag as its pin, installs
+  size and its `sha256:` digest (a release without a digest is refused), records the release's tag as its pin, installs
   into `tools/<tool>` next to the executable where `ExternalTools` looks, and makes the executable runnable (zips made
   on Windows have no file modes). Its status says "twinstudio <tag>", or "Shipped with TT Lab" for what CI put there.
 
@@ -189,8 +189,9 @@ Kinds of components:
 
 `ToolDownloads.DownloadAsync(asset)`:
 
-- streams into `<root>/downloads/<name>.partial`, hashing as it comes; a `Content-Length`, or more bytes than the pinned
-  size, is refused at once; size and SHA-256 are compared at the end and only then is the file renamed;
+- streams into `<root>/downloads/<name>.partial`, hashing as it comes; a `Content-Length` other than the pinned size, or
+  more bytes than it, is refused at once (an earlier download that still matches is used as it is); size and SHA-256 are
+  compared at the end and only then is the file renamed;
 - network failures, 5xx, 408, 429 and `HttpClient` timeouts are tried again (3 tries in all, `RetryDelay` apart);
   client errors and wrong files aren't;
 - nothing is left of a cancelled or failed download, and a verified one is deleted once its install is done or failed

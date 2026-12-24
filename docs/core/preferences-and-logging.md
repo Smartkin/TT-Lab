@@ -99,7 +99,7 @@ What happens to a line (`Log.Write`):
 1. it's formatted (type and time first) and appended to the **session log file**, which is flushed after every line so
    the log survives a crash;
 2. `Log.LineWritten` is raised on the writing thread;
-3. `Log.EntryWritten` is raised with the line's `SourceLocation`, if it has one.
+3. `Log.EntryWritten` is raised after it for every line, with the line's `SourceLocation` (none for most).
 
 `WriteLine(text, type, SourceLocation(File, Line, Column))` writes a line about a place in a file; the engine build's
 diagnostics are such lines. `Log.TextStart(line)` is where a formatted line's text starts after its type and time.
@@ -122,8 +122,8 @@ Nothing of the UI is in `Log`. The panel listens through `LogPanel` while one is
 gets Debug or Trace lines:
 
 - lines are queued and flushed **in batches**, at most every 100 ms at background priority, the last 500 of them as one
-  edit (`LogPanel.FlushPendingLines`). A dispatcher job and an edit per line ran ahead of input and rendering, and 2000
-  lines a second froze the UI for 22 seconds (`LogPanelTests`);
+  edit (`LogPanel.FlushPendingLines`), because a dispatcher job and an edit per line run ahead of input and rendering:
+  2000 lines a second would freeze the UI (`LogPanelTests`);
 - a line with a location gets a `SourceLinkSegment` over its text in `LogViewModel.Links` (an AvaloniaEdit
   `TextSegmentCollection`, so links move with the text and go when old lines are trimmed).
 

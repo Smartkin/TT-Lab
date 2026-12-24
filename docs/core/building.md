@@ -177,7 +177,8 @@ this is how the build calls them.
 - `BuildSteps.For(project)` gives TT Lab's steps and those of the plugins `PluginNeeds.Of(project)` lists, ordered by
   `Order`, then the owner's ID (TT Lab first), then the step's ID.
 - A hook that throws fails the build with a `BuildException` naming the step and its plugin ("<step> of <plugin or
-  TT Lab> for <chunk or the image>"). `Finished` after a build that already failed only logs what steps throw.
+  TT Lab>", with "for <chunk>" or "for the image" from `ChunkResolved`, `ChunkFingerprint` and `ImageStaging`).
+  Cancellation passes through as it is. `Finished` after a build that already failed only logs what steps throw.
 - A `BuildRun` carries the `Project` (an `IProject`), `Platform`, `FilesFolder`, the `Chunk` Play builds on its own
   (null for a whole build) and a `CancellationToken`. An `ImageRun` carries `Project`, `Platform`, `StagingFolder` and
   `ReplaceFile`/`WriteFile`, which go through `DiscStaging` so a step never writes into a hard link of the disc.
@@ -231,13 +232,14 @@ What keeps the chunks apart:
 
 `BuildCache` (manifest in `<project>/build/cache/manifest.ttcache`) lets a build keep every output nothing it was made
 from changed in. Each output group has an entry by key (`chunk:<uri>`, `file:<uri>`) with its outputs' hashes and its
-dependencies' fingerprints.
+dependencies' fingerprints. An entry is up to date while every output is there with the hash it was recorded with and
+every dependency below still holds.
 
 ### What an entry depends on
 
 | Dependency key | Value | Up to date while |
 |---|---|---|
-| `<asset uri>` | The asset's fingerprint | The fingerprint is the same |
+| `<asset uri>` | The asset's fingerprint | The asset still exists with the same fingerprint (`VOLATILE` never is) |
 | `link:<chunk uri>` | `kept` or `dropped` | The profile drops the same links |
 | `animation:...` | The ID the animation got | `AnimationIds.StillGives` it ([models/skeletons-and-animations.md](../models/skeletons-and-animations.md)) |
 | `step:<step id> <chunk uri>` | The step's `ChunkFingerprint`, `-` for none or `=` and the value | The step says the same (a step that's gone rebuilds the chunk) |

@@ -169,9 +169,10 @@ spaces in and backslashes kept (`CommandLineArguments.Split`).
 
 ### 6. Driving the game over PINE
 
-`PineClient` speaks PINE (read and write 8/32/64 bits, status) over a TCP port on Windows and a Unix socket on Linux
-(`$XDG_RUNTIME_DIR/pcsx2.sock.<slot>`; the Flatpak's is reached through `/proc/<pid>/root` of the sandboxed process).
-PCSX2 refuses memory requests until its virtual machine runs (`PineRefusedException`).
+`PineClient` speaks PINE (reads of 8, 32 and 64 bits, writes of 8 and 32, status) over a TCP port on Windows and a Unix
+socket on Linux (`$XDG_RUNTIME_DIR/pcsx2.sock.<slot>`, `pcsx2.sock` alone for the default slot; the Flatpak's is reached
+through `/proc/<pid>/root` of the sandboxed process). PCSX2 refuses memory requests until its virtual machine runs
+(`PineRefusedException`).
 
 TT Lab uses its own slot, 28111, to stay out of the way of a PCSX2 the user runs with PINE on. PCSX2 2.0.x and 2.2.0
 open PINE on the default slot (28011) whatever `PINESlot` says, so once TT Lab's slot hasn't answered for 5 seconds the
@@ -290,7 +291,7 @@ The patch file is generated outside this repository and embedded as a resource o
 ## Engine sources: the development build
 
 A project with engine sources ([engine.md](engine.md)) plays its own engine instead of the patched retail executable.
-The development build is the decomp's `tt-lab` target (`tools/build.py --tt-lab-dev`), and its contract (version 1,
+The development build is built from the decomp's `tt-lab` branch with `tools/build.py --tt-lab-dev`, and its contract (version 1,
 `DevelopmentBuild.SupportedContracts`) is:
 
 - it reads its files from `host0:\` itself and starts in the chunk `STARTCHUNK.TXT` names (one ASCII line with LF), so
@@ -322,7 +323,7 @@ What changes in a Play run:
   keeps the change for the next reload. An AgentLab-only change reloads the chunks without building the engine.
 - With reload on save on, a change of the engine's sources or AgentLab additions starts a reload once they settle.
 - `WhyNotPlayable` allows chunk paths of any length: the development build reads the start chunk into a String.
-- Stop kills the development build's processes too.
+- Stop also cancels a development build being built, killing its processes.
 
 The watcher runs from Play's build on while a development build's game plays, and goes with Stop, a Play that launched
 nothing and PCSX2 closing (not when the session boots again).
