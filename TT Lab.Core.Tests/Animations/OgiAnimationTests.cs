@@ -434,6 +434,33 @@ public sealed class OgiAnimationTests : IDisposable
         Assert.Equal(0x40U, alphaId);
     }
 
+    // Written again with as many bytes in the same tick of the file system's clock, an OGI's file has the length and write time it had: the
+    // next build reads it again
+    [Fact]
+    public void AnOgisFileWrittenAgainInTheSameTickIsReadAgain()
+    {
+        var idle = CreateAnimationData("Idle", 0x40, 1, _ => false, _ => false);
+        var ogi = AddOgi("Alpha", 0x10, idle).GetOwner();
+        ogi.Serialize(SerializationFlags.SaveData);
+        ogi.GetData<OGIData>();
+        var length = SaveInOneTick(ogi);
+        AnimationIds.Load(_project.Project.ProjectPath, TT_Lab.Project.Project.GamePlatform.PS2, [_ogi, ogi]).Save();
+        ogi.GetData<OGIData>().Animations[0].ID = 0x41;
+        Assert.Equal(length, SaveInOneTick(ogi));
+
+        var ids = AnimationIds.Load(_project.Project.ProjectPath, TT_Lab.Project.Project.GamePlatform.PS2, [_ogi, ogi]);
+
+        // An animation only keeps an ID an OGI has it by
+        Assert.Equal(0x41U, ids.IdOf(ids.KeyOf(idle), 0x41, "Idle"));
+    }
+
+    private static long SaveInOneTick(IAsset ogi)
+    {
+        ogi.Serialize(SerializationFlags.SaveData);
+        TestFiles.PutInOneTick(ogi.FullDataPath);
+        return new FileInfo(ogi.FullDataPath).Length;
+    }
+
     // A file Blender wrote that TT Lab hasn't read since keeps the game's bytes an edited animation was made of: it's read the way TT Lab
     // reads it, so the edited animation is what keeps the ID
     [Fact]

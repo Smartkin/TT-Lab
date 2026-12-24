@@ -467,7 +467,7 @@ public sealed class Pcsx2Tests : IDisposable
         folder.CopyBuiltFiles(build);
         var copy = Path.Combine(folder.FolderPath, "STARTUP", "DEFAULT.RM2");
 
-        var builtAgain = DateTime.UtcNow.AddMinutes(1);
+        var builtAgain = new DateTime(2040, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         File.SetLastWriteTimeUtc(chunk, builtAgain);
         Assert.Empty(folder.CopyBuiltFiles(build));
         // It takes the time of the build's, the next look doesn't compare them again
@@ -476,7 +476,7 @@ public sealed class Pcsx2Tests : IDisposable
         // The last block of a file of the same length
         bytes[^1] ^= 0xFF;
         File.WriteAllBytes(chunk, bytes);
-        File.SetLastWriteTimeUtc(chunk, DateTime.UtcNow.AddMinutes(2));
+        File.SetLastWriteTimeUtc(chunk, builtAgain.AddMinutes(1));
         Assert.Equal(["STARTUP/DEFAULT.RM2"], folder.CopyBuiltFiles(build));
         Assert.Equal(bytes, File.ReadAllBytes(copy));
     }

@@ -20,7 +20,7 @@ namespace TT_Lab.AssetData.Instance.Particle;
 // off the UI thread when the first name gets checked and again when the file, or an override of it, changes
 internal static partial class ParticleSystemNames
 {
-    // When the data file and its overrides' files were written
+    // The data file and its overrides' files as they were (AssetFileStamps.KeyOf)
     private sealed record FileNames(string Written, string[] Names);
 
     private static readonly ConcurrentDictionary<string, FileNames> Files = new();
@@ -171,7 +171,7 @@ internal static partial class ParticleSystemNames
 
         var store = ProjectContext.Current?.Overrides;
         var layers = store?.FilesOf(asset) ?? [];
-        var written = string.Join('|', layers.Prepend(path).Select(layer => File.GetLastWriteTimeUtc(layer).Ticks));
+        var written = string.Join('|', layers.Prepend(path).Select(AssetFileStamps.KeyOf));
         if (Files.TryGetValue(path, out var known) && known.Written == written)
         {
             return known.Names;

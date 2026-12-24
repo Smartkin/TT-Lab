@@ -60,6 +60,10 @@ internal sealed class BuildCache
         public long Length { get; set; }
         public long LastWriteTicks { get; set; }
         public string Hash { get; set; } = string.Empty;
+
+        // Of a file that could still be written again with the same time (AssetFileStamps): this build's only, the next one hashes it again
+        [JsonIgnore]
+        public bool IsRecent { get; init; }
     }
 
     private BuildCache(string projectPath, AssetManager assetManager, Manifest manifest, Assets.Overrides.OverrideStore? overrides)
@@ -196,7 +200,7 @@ internal sealed class BuildCache
 
         foreach (var output in outputs)
         {
-            if (!entry.Outputs.TryGetValue(GetRelativePath(output), out var outputHash) || !File.Exists(output) || GetFileHash(output) != outputHash)
+            if (!entry.Outputs.TryGetValue(GetRelativePath(output), out var outputHash) || !File.Exists(output) || GetOutputHash(output) != outputHash)
             {
                 return false;
             }
@@ -281,7 +285,7 @@ internal sealed class BuildCache
 
         foreach (var output in outputs)
         {
-            entry.Outputs[GetRelativePath(output)] = GetFileHash(output);
+            entry.Outputs[GetRelativePath(output)] = GetOutputHash(output);
         }
 
         _manifest.Entries[key] = entry;
@@ -322,6 +326,11 @@ internal sealed class BuildCache
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_manifestPath)!);
             var temporaryPath = _manifestPath + ".tmp";
+            foreach (var key in _manifest.FileHashes.Where(file => file.Value.IsRecent).Select(file => file.Key).ToList())
+            {
+                _manifest.FileHashes.Remove(key);
+            }
+
             File.WriteAllText(temporaryPath, JsonConvert.SerializeObject(_manifest));
             File.Move(temporaryPath, _manifestPath, true);
         }
@@ -406,9 +415,12 @@ internal sealed class BuildCache
 
     private string GetFileHash(string path) => GetFileHash(path, null);
 
+    // Only builds write their outputs, which they've just written: hashed again by the next build, all of them would be
+    private string GetOutputHash(string path) => GetFileHash(path, null, true);
+
     // A hash of what a build reads of the file, all of it unless it's given how, kept by its length and write time (another kind of hash of a
     // file under another key)
-    private string GetFileHash(string path, Func<string, string>? hashOf)
+    private string GetFileHash(string path, Func<string, string>? hashOf, bool isOutput = false)
     {
         var info = new FileInfo(path);
         var key = hashOf == null ? Path.GetFullPath(path) : $"{GameHashPrefix}{Path.GetFullPath(path)}";
@@ -428,7 +440,7 @@ internal sealed class BuildCache
             hash = Convert.ToHexString(SHA256.HashData(stream));
         }
 
-        var fileHash = new FileHash { Length = info.Length, LastWriteTicks = info.LastWriteTimeUtc.Ticks, Hash = hash };
+        var fileHash = new FileHash { Length = info.Length, LastWriteTicks = info.LastWriteTimeUtc.Ticks, Hash = hash, IsRecent = !isOutput && AssetFileStamps.IsRecent(info.LastWriteTimeUtc) };
         _manifest.FileHashes[key] = fileHash;
         return fileHash.Hash;
     }

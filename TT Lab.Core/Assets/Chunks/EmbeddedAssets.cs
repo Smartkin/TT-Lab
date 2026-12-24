@@ -244,6 +244,8 @@ internal static class EmbeddedAssets
             return;
         }
 
+        // Not the files TT Lab recorded any more: those put back with their time (a backup) are another change
+        changed.ForEach(AssetFileStamps.Forget);
         var assets = project.AssetManager;
         var chunks = assets.GetAllAssetsOf<LevelChunk>().Where(chunk => chunk.KeepsElements).ToLookup(chunk => AssetFileStamps.Normalize(chunk.MetadataFile), AssetFileStamps.PathComparer);
         foreach (var path in changed)

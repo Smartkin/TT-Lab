@@ -483,7 +483,7 @@ public abstract class SerializableAsset : IAsset
     // files change: compared by themselves, a record compares its list as one object
     private sealed record DataFile(string Path, long Length, DateTime Written, IReadOnlyList<LayerOverride> Values)
     {
-        public bool IsRecent => DateTime.UtcNow - Written < AssetFileStamps.SameTickWindow;
+        public bool IsRecent => AssetFileStamps.IsRecent(Written);
 
         public bool IsSameAs(DataFile other) =>
             Path == other.Path && Length == other.Length && Written == other.Written && Values.SequenceEqual(other.Values);

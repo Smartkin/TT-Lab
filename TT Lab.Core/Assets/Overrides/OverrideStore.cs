@@ -1133,6 +1133,8 @@ internal sealed class OverrideStore
     public IReadOnlyCollection<IAsset> OnFilesChanged(IEnumerable<string> paths)
     {
         var overrides = paths.Where(path => path.EndsWith(OverrideFile.Extension, StringComparison.OrdinalIgnoreCase) && !AssetFileStamps.IsAsRecorded(path)).ToList();
+        // Not the files TT Lab recorded any more: those put back with their time (a backup), or deleted again, are another change
+        overrides.ForEach(AssetFileStamps.Forget);
         return overrides.Count == 0 ? [] : ReadRewritten(overrides);
     }
 

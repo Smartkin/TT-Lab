@@ -86,6 +86,34 @@ public sealed class ExternalWritesTests : IDisposable
         Assert.False(AssetFileStamps.IsAsRecorded(path));
         _project.Manager.OnAssetFilesWritten([path]);
         Assert.Equal("Crab A", crab.Alias);
+
+        // Deleted by the other program too, it's gone again
+        File.Delete(path);
+        _project.Manager.OnAssetFilesWritten([path]);
+        Assert.Equal("Crab", crab.Alias);
+    }
+
+    // TT Lab's own file put back (a backup, with its time) after another program's was read is a change like any other
+    [Fact]
+    public void AnOverridePutBackAsTTLabWroteItIsReadAgain()
+    {
+        var crab = AddCrab();
+        _project.WriteRetail();
+        crab.Alias = "Crab A";
+        crab.Save();
+        var path = OverrideStore.PathOf(Store.Layers.Single(layer => layer.IsWritable), crab.URI);
+        var backup = path + ".bak";
+        File.Copy(path, backup);
+        File.SetLastWriteTimeUtc(backup, File.GetLastWriteTimeUtc(path));
+
+        File.WriteAllText(path, File.ReadAllText(path).Replace("Crab A", "Crab of another program"));
+        _project.Manager.OnAssetFilesWritten([path]);
+        Assert.Equal("Crab of another program", crab.Alias);
+
+        File.Move(backup, path, true);
+        _project.Manager.OnAssetFilesWritten([path]);
+
+        Assert.Equal("Crab A", crab.Alias);
     }
 
     // Outside legacy mode the game's files are TT Lab's to keep as the game has them, a change of another program's is told; in legacy mode
@@ -108,7 +136,8 @@ public sealed class ExternalWritesTests : IDisposable
 
         told.Clear();
         _project.Project.LegacyMode = true;
-        File.WriteAllText(data, File.ReadAllText(data).Replace("\"HERMIT\"", "\"CRAB\""));
+        // Another text than TT Lab wrote itself: that one again in the same tick of the clock is the file as TT Lab left it
+        File.WriteAllText(data, File.ReadAllText(data).Replace("\"HERMIT\"", "\"LOBSTER\""));
         _project.Manager.OnAssetFilesWritten([data]);
 
         Assert.Empty(told);

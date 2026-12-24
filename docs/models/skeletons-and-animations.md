@@ -205,7 +205,7 @@ animation needs one ID in every chunk and different animations need different ID
   `build/cache/animation_ids_ps2.json` and `animation_ids_xbox.json`. Play's builds of a few chunks use it too.
 - **What an animation is** is its key, the SHA-256 of the item it makes (`AnimationIds.KeyOf` of `AnimationData.GetItemSource`), read
   from the OGIs' files (the game's bytes a file TT Lab wrote keeps, `TlmAnimations.ReadStored`; a file the add-on wrote read in a dry
-  scope) and from loaded data, kept per file by its length and write time.
+  scope) and from loaded data, kept per file by its length and write time (a file written in the last 2 seconds is read again next time).
 - **Planning** (`AnimationIds.Plan`) works every ID out at once when the table is first asked, from what the project's OGIs have:
   - an animation keeps each ID an OGI has it by (one spin by 3 and 0xA8, as the disc has);
   - an ID OGIs have different animations by stays the first one's; the others get the ID their animation got first, or the highest ID

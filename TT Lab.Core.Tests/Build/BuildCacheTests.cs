@@ -98,6 +98,20 @@ public sealed class BuildCacheTests : IDisposable
         Assert.False(Load().IsUpToDate(Key, [_output]));
     }
 
+    // Written again with as many bytes in the same tick of the file system's clock, its length and write time are what they were
+    [Fact]
+    public void ADependencyWrittenAgainInTheSameTickMakesTheOutputStale()
+    {
+        TestFiles.PutInOneTick(_dependency.FullDataPath);
+        RecordAndSave(_dependency);
+        Assert.True(Load().IsUpToDate(Key, [_output]));
+
+        File.WriteAllText(_dependency.FullDataPath, "Jello");
+        TestFiles.PutInOneTick(_dependency.FullDataPath);
+
+        Assert.False(Load().IsUpToDate(Key, [_output]));
+    }
+
     [Fact]
     public void ChangedDependencyMetadataMakesTheOutputStale()
     {

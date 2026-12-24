@@ -28,6 +28,27 @@ internal static class AssetFileStamps
 
     public static string Normalize(string path) => Path.GetFullPath(path);
 
+    /// <summary>
+    /// Whether a file written then can still be written again with the same write time: its length and time don't tell it apart yet
+    /// </summary>
+    public static bool IsRecent(DateTime writeTime) => DateTime.UtcNow - writeTime < SameTickWindow;
+
+    /// <summary>
+    /// What tells the file as it is from what it was before or is later, for what's kept of files read: its length and write time, and its
+    /// content while it's recent (<see cref="IsRecent"/>). Taken before the file is read
+    /// </summary>
+    public static string KeyOf(string path)
+    {
+        var file = new FileInfo(path);
+        if (!file.Exists)
+        {
+            return "-";
+        }
+
+        var key = $"{file.Length}:{file.LastWriteTimeUtc.Ticks}";
+        return IsRecent(file.LastWriteTimeUtc) ? $"{key}:{Hash(path):X}" : key;
+    }
+
     public static void Record(string path)
     {
         try
@@ -39,7 +60,7 @@ internal static class AssetFileStamps
             }
 
             var writeTime = file.LastWriteTimeUtc;
-            Stamps[Normalize(path)] = new Stamp(file.Length, writeTime, DateTime.UtcNow - writeTime < SameTickWindow ? Hash(path) : null);
+            Stamps[Normalize(path)] = new Stamp(file.Length, writeTime, IsRecent(writeTime) ? Hash(path) : null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

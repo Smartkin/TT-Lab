@@ -674,6 +674,7 @@ public sealed class ScriptReferenceBuildTests : IDisposable
     {
         change(((IAsset)defaults).GetData<DefaultParticleData>());
         defaults.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData);
+        TestFiles.PutInOneTick(defaults.FullDataPath);
     }
 
     // A chunk depends on the index of a default system its scripts name, not on the system: moved, the chunk is built again with its new

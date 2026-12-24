@@ -270,7 +270,7 @@ copies, Replace everywhere, legacy mode's conversion and changing the project's 
 | `Overwrite(path)` | Keeps a file's bytes (or that it wasn't there) before its first write by anyone |
 | `WriteBytes`, `WriteText`, `Delete`, `MoveFile`, `MoveDirectory`, `CreateDirectory`, `Created` | Writes like TT Lab's own writes: through the write guard, recording stamps, telling the link index |
 | `KeepSaveOf(asset, withData)`, `KeepOverrideOf(asset)` | Keeps what saving an asset will write before it's saved |
-| `Seal()`, `ChangedSince()` | Records what every touched file is after (length, write time, SHA-256), then names the ones that changed (the same bytes written again is no change) |
+| `Seal()`, `ChangedSince(byTime)` | Records what every touched file is after (length, write time, SHA-256), then names the ones that changed (the same bytes written again is no change). By time, for the menu's entry, a file of the same length and write time isn't read; undoing reads them all |
 | `Rollback()` | Takes its steps back, last first (written files get their bytes back, made ones go, moves go back), then deletes made folders left empty |
 | `Persist(folder, root)`, `Load(folder, root)` | Keeps it with paths relative to the project, its steps in order |
 

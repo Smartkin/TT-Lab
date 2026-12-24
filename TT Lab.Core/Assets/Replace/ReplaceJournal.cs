@@ -81,11 +81,11 @@ internal sealed class ReplaceJournal
 
     /// <summary>
     /// Why the project's last replace can't be undone, none when it can: there's none, what it replaced isn't in the project any more, or a
-    /// file it wrote changed since (named)
+    /// file it wrote changed since (named). A menu asks it each time it opens: the files go by their write times, undoing reads them
     /// </summary>
-    public static string? WhyNotUndoable(IProject project) => Load(project) is { } journal ? journal.WhyNot(project) : "Nothing was replaced";
+    public static string? WhyNotUndoable(IProject project) => Load(project) is { } journal ? journal.WhyNot(project, true) : "Nothing was replaced";
 
-    private string? WhyNot(IProject project)
+    private string? WhyNot(IProject project, bool byTime)
     {
         // Deleted or moved since, nothing linked to it any more and neither touched what the replace wrote: the links put back would lead
         // nowhere
@@ -94,7 +94,7 @@ internal sealed class ReplaceJournal
             return $"{Target} isn't in the project any more";
         }
 
-        var changed = Files.ChangedSince();
+        var changed = Files.ChangedSince(byTime);
         if (changed.Count == 0)
         {
             return null;
@@ -111,7 +111,7 @@ internal sealed class ReplaceJournal
 
     private void CheckUndoable(IProject project)
     {
-        if (WhyNot(project) is { } why)
+        if (WhyNot(project, false) is { } why)
         {
             throw new InvalidOperationException($"The replace can't be undone: {why}");
         }

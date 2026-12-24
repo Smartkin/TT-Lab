@@ -58,8 +58,8 @@ internal sealed class FileJournal
             return file.Exists ? new FileState(path, file.Length, file.LastWriteTimeUtc.Ticks, FileListing.Sha256OfFile(path)) : new FileState(path, -1, 0, null);
         }
 
-        // The same file: no other length, and its bytes the same when its write time isn't (written again with what it had)
-        public bool Holds()
+        // The same file: no other length, and the same bytes, which going by the time takes a file of the same write time to have
+        public bool Holds(bool byTime)
         {
             var file = new FileInfo(Path);
             if (!file.Exists || Sha256 == null)
@@ -67,7 +67,7 @@ internal sealed class FileJournal
                 return !file.Exists && Sha256 == null;
             }
 
-            return file.Length == Length && (file.LastWriteTimeUtc.Ticks == Ticks || FileListing.Sha256OfFile(Path) == Sha256);
+            return file.Length == Length && (byTime && file.LastWriteTimeUtc.Ticks == Ticks || FileListing.Sha256OfFile(Path) == Sha256);
         }
     }
 
@@ -248,9 +248,10 @@ internal sealed class FileJournal
     }
 
     /// <summary>
-    /// The files that aren't what sealing the journal found any more
+    /// The files that aren't what sealing the journal found any more. Going by the time doesn't read the ones of the same length and write
+    /// time, for a menu: one written again in the same tick of the file system's clock with as many bytes isn't told
     /// </summary>
-    public IReadOnlyList<string> ChangedSince() => _after.Where(state => !state.Holds()).Select(state => state.Path).ToList();
+    public IReadOnlyList<string> ChangedSince(bool byTime = false) => _after.Where(state => !state.Holds(byTime)).Select(state => state.Path).ToList();
 
     /// <summary>
     /// Takes back what the journal did, the last first: written files get their bytes back (the ones that weren't there go), made files go

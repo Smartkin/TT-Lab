@@ -557,7 +557,13 @@ internal sealed class AnimationIds
 
             if (!known.TryGetValue(path, out var file) || file.Length != info.Length || file.Ticks != info.LastWriteTimeUtc.Ticks)
             {
-                file = new ScannedFile { Length = info.Length, Ticks = info.LastWriteTimeUtc.Ticks, Animations = ReadAnimations(path, ogi) };
+                // One written a moment ago can be written again with the same time (AssetFileStamps), the next scan reads it again
+                file = new ScannedFile
+                {
+                    Length = info.Length,
+                    Ticks = AssetFileStamps.IsRecent(info.LastWriteTimeUtc) ? 0 : info.LastWriteTimeUtc.Ticks,
+                    Animations = ReadAnimations(path, ogi)
+                };
             }
 
             scanned[path] = file;

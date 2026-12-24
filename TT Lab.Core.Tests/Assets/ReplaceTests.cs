@@ -837,13 +837,16 @@ public sealed class ReplaceTests : IDisposable
         var journal = new FileJournal();
         journal.WriteText(written, "after", false);
         journal.WriteText(made, "made", true);
+        TestFiles.PutInOneTick(made);
         journal.Seal();
         var folder = Path.Combine(root, "build", "journal", "test");
         journal.Persist(folder, root);
 
         var read = FileJournal.Load(folder, root)!;
         Assert.Empty(read.ChangedSince());
+        // As many bytes as "made" with its BOM, at the same time: only what's in it tells
         File.WriteAllText(made, "changed");
+        TestFiles.PutInOneTick(made);
         Assert.Equal([Path.GetFullPath(made)], read.ChangedSince());
         read.Rollback();
 

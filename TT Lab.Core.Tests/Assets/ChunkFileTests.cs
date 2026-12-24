@@ -325,6 +325,33 @@ public sealed class ChunkFileTests : IDisposable
         Assert.Equal(2, BuiltPositions());
     }
 
+    // TT Lab's own file put back (a backup, with its time) after another program's was read
+    [Fact]
+    public void AChunksFilePutBackAsTTLabWroteItIsReadAgain()
+    {
+        var (_, levels) = new TestChunks(_project, TT_Lab.Project.Project.GamePlatform.PS2).Make("beach");
+        var beach = levels["beach"];
+        var position = Add(new Position { Chunk = beach.AdditionalPath!, LayoutID = 0 }, "Position 0", 0, asset => new PositionData(asset));
+        beach.ChunkResources.Add(position.URI);
+        Project.Serialize();
+        var path = beach.MetadataFile;
+        var backup = path + ".bak";
+        File.Copy(path, backup);
+        File.SetLastWriteTimeUtc(backup, File.GetLastWriteTimeUtc(path));
+
+        var file = JObject.Parse(File.ReadAllText(path));
+        ((JArray)file["Layouts"]![0]!["Position"]!).RemoveAt(0);
+        File.WriteAllText(path, file.ToString());
+        _project.Manager.OnAssetFilesWritten([path]);
+        Assert.False(_project.AssetManager.DoesAssetExist(position.URI));
+
+        File.Move(backup, path, true);
+        _project.Manager.OnAssetFilesWritten([path]);
+
+        Assert.True(_project.AssetManager.DoesAssetExist(position.URI));
+        Assert.Contains(position.URI, beach.ChunkResources);
+    }
+
     private sealed class Failing(IAsset owner) : PathData(owner)
     {
         [Newtonsoft.Json.JsonProperty]

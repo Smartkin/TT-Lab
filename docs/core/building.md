@@ -263,7 +263,8 @@ time an unrelated value of a default particle system changes, only when what its
   its `Sidecars` section; an override of nothing but sidecars adds nothing.
 
 Internal assets are fingerprinted as their owner (`GetFingerprintedAsset`). File hashes are kept by length and write
-time, so a file is hashed again only when it changes.
+time, so a file is hashed again only when it changes. One written less than 2 seconds before it was hashed is hashed
+again by the next build (`AssetFileStamps.IsRecent`): it could have been written again with the same time.
 
 **Loaded data.** An asset whose data is loaded when the build starts can have edits its files don't have, so it counts
 as changed (`VOLATILE`), with one exception (`LoadedData`): data an open editor shows (`IEditorHost.Showing`), that has

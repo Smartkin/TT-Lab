@@ -118,6 +118,8 @@ Rules that keep them reliable:
   queued, after the test's result is set. One that throws (it looks for the closed project's assets) would leave the
   ended test's dispatcher to every later test. `TestApplication` keeps the exception instead, and the next test with a
   `TestProject` fails with "Not this test: one before it left a job that threw once it was over" and its stack trace.
+  A layout pass left over is let be (`EndedTests`, all three test applications): the session disposes its fonts before it
+  runs what's queued, so measuring text throws there whatever the test did.
 - **Text compared with what's always written with LF line ends gets `.ReplaceLineEndings("\n")`.** A raw string has the line
   ends of its source file, CRLF in a checkout on Windows.
 - **A file something may still be writing is read with `TestFiles.ReadShared`.** On Windows `File.ReadAllText` throws while
@@ -162,9 +164,12 @@ another package's types in a test, build the tests with `-c Release` too.
 The Windows runner is slower and has coarser file times than a typical Linux machine:
 
 - **Timing**: run the suite on one CPU core to reproduce its races, `taskset -c 0 dotnet test ...`.
-- **File times**: Windows file systems keep write times to their clock's tick, so code that tells files apart by length
-  and write time (hot reload's `AssetFileStamps`) can miss a change there. Reproduce such a failure on Linux by putting
-  the earlier write time back with `File.SetLastWriteTimeUtc`.
+- **File times**: Windows file systems keep write times to their clock's tick (about 16 ms), so code that tells files
+  apart by length and write time misses a file written twice in one tick, which a test does now and then. What keeps
+  anything read of a file goes by `AssetFileStamps.KeyOf`, or doesn't keep it while the file is recent
+  (`AssetFileStamps.IsRecent`). Tests give both writes the same time with `TestFiles.PutInOneTick`. To find such code on
+  Linux, run the tests with [scripts/coarse_file_times.c](../../scripts/coarse_file_times.c) preloaded: every file's
+  write time is rounded down to a second, so what fails now and then on Windows fails every time.
 - A test running 20 minutes is taken for a hang (`--blame-hang-timeout 20m`) and dumped. The slowest tests take about
   one.
 

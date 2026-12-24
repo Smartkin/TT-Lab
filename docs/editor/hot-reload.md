@@ -74,6 +74,9 @@ records after what loading writes itself, `Save` after writing, and `RecordDelet
 for a file written within 2 seconds of being recorded (`SameTickWindow`) its content's hash as well: file systems keep write times to
 their clock's tick, and on Windows another program writing as many bytes right after TT Lab saved got the same length and time.
 
+An override or a chunk's file another program wrote stops being as recorded once it's read (`AssetFileStamps.Forget`). TT Lab's own
+file put back with its time (a backup), or a file TT Lab had deleted being deleted again, is then a change like any other.
+
 `EditorsViewModel.ShowChangedAssets(assets)` takes assets TT Lab itself changed outside their editors (what a Blender export brought
 into a model's materials) through the same path, forced past the stamps.
 
